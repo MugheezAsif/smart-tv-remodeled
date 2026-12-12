@@ -116,6 +116,11 @@ public class TvService extends AccessibilityService implements Store.Listener {
         int c = e.getKeyCode();
         if (android.util.Log.isLoggable("TvService", android.util.Log.DEBUG) || DEBUG_KEYS)
             android.util.Log.d("TvService", "key " + KeyEvent.keyCodeToString(c) + " " + e.getAction());
+        if (c == KeyEvent.KEYCODE_HOME && panelHost != null && panelHost.getParent() != null) {
+            // The remote's Home button closes quick settings too, then goes Home as usual.
+            if (e.getAction() == KeyEvent.ACTION_DOWN) closePanel();
+            return false;
+        }
         if (isPanelKey(-1) && c == dashKey) {
             // The remote's TCL home button: go to our Home (closing the panel if it is open).
             if (e.getAction() == KeyEvent.ACTION_UP) {
