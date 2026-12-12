@@ -116,6 +116,14 @@ public class TvService extends AccessibilityService implements Store.Listener {
         int c = e.getKeyCode();
         if (android.util.Log.isLoggable("TvService", android.util.Log.DEBUG) || DEBUG_KEYS)
             android.util.Log.d("TvService", "key " + KeyEvent.keyCodeToString(c) + " " + e.getAction());
+        if (isPanelKey(-1) && c == dashKey) {
+            // The remote's TCL home button: go to our Home (closing the panel if it is open).
+            if (e.getAction() == KeyEvent.ACTION_UP) {
+                if (panelHost != null && panelHost.getParent() != null) closePanel();
+                performGlobalAction(GLOBAL_ACTION_HOME);
+            }
+            return true;
+        }
         boolean panelKey = isPanelKey(c);
         if (!panelKey) return false;
         if (e.getAction() == KeyEvent.ACTION_UP) {
@@ -127,13 +135,13 @@ public class TvService extends AccessibilityService implements Store.Listener {
 
     private static int dashKey = -2, quickKey = -2;
 
-    /** The remote's settings button (TCL calls it the dashboard), its quick menu key, or Settings. */
+    /** The remote's settings (gear) button, which this TV reports as NOTIFICATION, its quick menu key, or Settings. */
     static boolean isPanelKey(int c) {
         if (dashKey == -2) {
             dashKey = KeyEvent.keyCodeFromString("KEYCODE_TCL_DASHBOARD");
             quickKey = KeyEvent.keyCodeFromString("KEYCODE_TCL_QUICK_MENU");
         }
-        return c == KeyEvent.KEYCODE_SETTINGS || (c > 0 && (c == dashKey || c == quickKey));
+        return c == KeyEvent.KEYCODE_SETTINGS || c == KeyEvent.KEYCODE_NOTIFICATION || (c > 0 && c == quickKey);
     }
 
     // ---------------------------------------------------------------- windows
@@ -197,6 +205,16 @@ public class TvService extends AccessibilityService implements Store.Listener {
         Intent i = new Intent(this, HomeActivity.class).putExtra("open", page)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         try { startActivity(i); } catch (Exception ignored) { }
+    }
+
+    /** Open one page of the TV's own settings (Wi‑Fi, Bluetooth), closing the panel. */
+    void openSettings(String action) {
+        closePanel();
+        try {
+            startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            openTvSettings();
+        }
     }
 
     void openTvSettings() {

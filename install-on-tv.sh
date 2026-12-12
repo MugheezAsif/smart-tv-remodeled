@@ -47,6 +47,7 @@ if [ ! -f "$DIR/UNDO.txt" ]; then
         echo "settings put secure enabled_accessibility_services null"
         echo "settings put secure accessibility_enabled 0"
         echo "dpm remove-active-admin --user 0 $PKG/.Admin"
+        echo "appops set $PKG WRITE_SETTINGS default"
     } > "$DIR/UNDO.txt"
     echo "Saved the TV's current setup to $DIR"
 fi
@@ -60,6 +61,7 @@ A shell appops set "$PKG" GET_USAGE_STATS allow                       # recent a
 A shell cmd notification allow_listener "$PKG/$PKG.MediaListener"     # Now playing widget
 A shell pm grant "$PKG" android.permission.BLUETOOTH_CONNECT || true   # TV status widget
 A shell pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS       # art mode as the screensaver
+A shell appops set "$PKG" WRITE_SETTINGS allow                        # brightness in the quick panel
 A shell settings put secure enabled_accessibility_services "$PKG/$PKG.TvService"   # quick panel, eye comfort, kids
 A shell settings put secure accessibility_enabled 1
 A shell dpm set-active-admin --user 0 "$PKG/.Admin" || true          # sleep timer may turn the screen off

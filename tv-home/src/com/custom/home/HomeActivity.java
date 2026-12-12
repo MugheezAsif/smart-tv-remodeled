@@ -1417,6 +1417,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 openPage(inputsPage, TopBar.INPUTS);
             } else if ("intro".equals(what)) {
                 maybeIntro(true);
+            } else if ("panel".equals(what)) {
+                if (TvService.instance != null) TvService.instance.openPanel();
             } else if ("art".equals(what) || "art_night".equals(what)) {
                 openArt("art_night".equals(what));
             } else if ("customise".equals(what)) {

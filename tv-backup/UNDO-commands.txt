@@ -26,3 +26,6 @@ adb shell dpm remove-active-admin --user 0 com.custom.home/.Admin
 # Phase 5: art mode as the screensaver (puts back Google's Backdrop) and the permission that allowed the change
 adb shell settings put secure screensaver_components com.google.android.backdrop/com.google.android.backdrop.Backdrop
 adb shell pm revoke com.custom.home android.permission.WRITE_SECURE_SETTINGS
+
+# Quick panel brightness (added 2026-12-12)
+adb shell appops set com.custom.home WRITE_SETTINGS default

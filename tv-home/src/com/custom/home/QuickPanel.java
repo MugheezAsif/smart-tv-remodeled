@@ -135,7 +135,14 @@ final class QuickPanel extends FrameLayout {
 
         list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
-        drawer.addView(list, new LinearLayout.LayoutParams(-1, -2));
+        // The rows scroll when they don't all fit; focus moving down brings the next one into view.
+        android.widget.ScrollView scroll = new android.widget.ScrollView(c);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.addView(list, new LayoutParams(-1, -2));
+        drawer.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         // Volume: ◀ ▶ quieter / louder, OK mutes.
         final Row[] vol = new Row[1];
@@ -147,6 +154,35 @@ final class QuickPanel extends FrameLayout {
             if (audio == null) return;
             if (dir == 0) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0);
             else audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+        });
+
+        // Brightness: ◀ ▶ dimmer / brighter, in tenths.
+        final Row[] bright = new Row[1];
+        bright[0] = add("Brightness", () -> bright[0].value.setText(brightness(c) + " %"), dir -> {
+            int now = brightness(c);
+            int next = dir == 0 ? (now >= 100 ? 10 : Math.min(100, now + 10)) : Math.max(10, Math.min(100, now + dir * 10));
+            setBrightness(c, next);
+        });
+
+        // Wi‑Fi: what it is connected to; OK opens the TV's own network settings (apps can't
+        // switch Wi‑Fi on and off themselves any more).
+        final Row[] wifi = new Row[1];
+        wifi[0] = add("Wi‑Fi", () -> wifi[0].value.setText(network(c)), dir -> {
+            if (dir == 0) svc.openSettings(android.provider.Settings.ACTION_WIFI_SETTINGS);
+        });
+
+        // Bluetooth: ◀ ▶ off / on, OK opens pairing in the TV's settings.
+        final Row[] bt = new Row[1];
+        bt[0] = add("Bluetooth", () -> bt[0].value.setText(bluetooth(c)), dir -> {
+            android.bluetooth.BluetoothAdapter a = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+            if (dir == 0 || a == null) { svc.openSettings(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS); return; }
+            try {
+                if (dir > 0 && !a.isEnabled()) a.enable();
+                else if (dir < 0 && a.isEnabled()) a.disable();
+            } catch (SecurityException ignored) { }
+            // The radio takes a moment to change; show the result when it has.
+            postDelayed(() -> bt[0].update(), 1500);
+            postDelayed(() -> bt[0].update(), 4000);
         });
 
         final Row[] eye = new Row[1];
@@ -190,6 +226,58 @@ final class QuickPanel extends FrameLayout {
         });
 
         addView(drawer, new LayoutParams(Ui.dp(WIDTH_DP), -1, Gravity.END));
+    }
+
+    // ---------------------------------------------------------------- brightness, Wi‑Fi, Bluetooth
+
+    /** Screen brightness as a percentage of the system's 0–255 scale. */
+    static int brightness(Context c) {
+        int v = android.provider.Settings.System.getInt(c.getContentResolver(),
+                android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
+        return Math.max(0, Math.min(100, Math.round(v * 100f / 255f / 10f) * 10));
+    }
+
+    static void setBrightness(Context c, int percent) {
+        if (!android.provider.Settings.System.canWrite(c)) {
+            android.widget.Toast.makeText(c, "Brightness needs permission to change settings", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.provider.Settings.System.putInt(c.getContentResolver(),
+                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+        android.provider.Settings.System.putInt(c.getContentResolver(),
+                android.provider.Settings.System.SCREEN_BRIGHTNESS, Math.round(percent * 255f / 100f));
+    }
+
+    static String network(Context c) {
+        try {
+            android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
+            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            if (nc == null) return "Not connected";
+            if (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) return "Cable";
+            return nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? "Connected" : "No internet";
+        } catch (Throwable e) {
+            return "—";
+        }
+    }
+
+    static String bluetooth(Context c) {
+        android.bluetooth.BluetoothAdapter a = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+        if (a == null) return "—";
+        try {
+            if (!a.isEnabled()) return "Off";
+            for (android.bluetooth.BluetoothDevice d : a.getBondedDevices()) {
+                try {
+                    java.lang.reflect.Method m = d.getClass().getMethod("isConnected");
+                    if (Boolean.TRUE.equals(m.invoke(d))) {
+                        String n = d.getName();
+                        if (n != null && !n.isEmpty()) return n.length() > 16 ? n.substring(0, 15) + "…" : n;
+                    }
+                } catch (Throwable ignored) { }
+            }
+            return "On";
+        } catch (SecurityException e) {
+            return "On";
+        }
     }
 
     private Row add(String label, Runnable refresh, StepAction step) {
