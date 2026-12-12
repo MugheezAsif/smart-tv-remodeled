@@ -511,7 +511,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private int lastDirSign() { return dirSeen; }
 
     private void onWallpaper(Bitmap blur, Photos.Photo p) {
-        GlassView.setSource(blur);
+        GlassView.setSource(blur, wallpaper.sharp());
     }
 
     private String greetSep = "";

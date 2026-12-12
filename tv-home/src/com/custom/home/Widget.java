@@ -73,8 +73,10 @@ abstract class Widget extends FrameLayout {
             return true;
         });
         setOnFocusChangeListener((v, has) -> {
+            // Liquid glass springs a little further, like a drop of water settling.
+            float spring = Ui.glassMode == 3 ? 2.4f : 1.3f;
             animate().scaleX(has ? 1.045f : 1f).scaleY(has ? 1.045f : 1f)
-                    .setInterpolator(has && !Ui.reduceMotion ? new OvershootInterpolator(1.3f) : Page.decel())
+                    .setInterpolator(has && !Ui.reduceMotion ? new OvershootInterpolator(spring) : Page.decel())
                     .setDuration(has ? 340 : 220)
                     .setUpdateListener(a -> {
                         float f = (getScaleX() - 1f) / 0.045f;

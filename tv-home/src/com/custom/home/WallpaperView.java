@@ -37,6 +37,10 @@ public class WallpaperView extends FrameLayout {
     private boolean running, loading, fading;
     private Photos.Photo current;
     private Bitmap currentBlur;
+    private Bitmap currentSharp;
+
+    /** The nearly sharp copy of the wallpaper on screen, for Liquid glass. */
+    Bitmap sharp() { return currentSharp; }
     private Listener listener;
     long intervalMs = 120_000;
     boolean motion = true;
@@ -124,7 +128,8 @@ public class WallpaperView extends FrameLayout {
         final Context ctx = getContext().getApplicationContext();
         try {
             loader.execute(() -> {
-                final Bitmap b = prepare(p.file != null ? Photos.decodeFile(p.file, false)
+                final Bitmap[] sharp = new Bitmap[1];
+                final Bitmap b = prepare(sharp, p.file != null ? Photos.decodeFile(p.file, false)
                         : Photos.decode(ctx, p.id, 2, Bitmap.Config.ARGB_8888));
                 Bitmap small = p.file != null ? Photos.decodeFile(p.file, true)
                         : Photos.decode(ctx, p.id, 16, Bitmap.Config.ARGB_8888);
@@ -133,6 +138,7 @@ public class WallpaperView extends FrameLayout {
                 ui.post(() -> {
                     loading = false;
                     if (b == null || !isAttachedToWindow()) return;
+                    currentSharp = sharp[0];
                     present(p, b, blur, immediate);
                 });
             });
@@ -146,11 +152,13 @@ public class WallpaperView extends FrameLayout {
     Shade shade;
 
     /** Paint the shading into the photo, then move it to GPU-only memory. */
-    private Bitmap prepare(Bitmap argb) {
+    private Bitmap prepare(Bitmap[] sharp, Bitmap argb) {
         if (argb == null) return null;
         Bitmap work = argb.isMutable() ? argb : argb.copy(Bitmap.Config.ARGB_8888, true);
         if (work != argb) argb.recycle();
         if (shade != null) shade.paint(new android.graphics.Canvas(work), work.getWidth(), work.getHeight());
+        // A barely softened copy for Liquid glass, which shows the picture behind almost sharp.
+        try { sharp[0] = Blur.glass(work, 960, 540, 1); } catch (Throwable e) { sharp[0] = null; }
         Bitmap hw = work.copy(Bitmap.Config.HARDWARE, false);
         if (hw == null) return work;
         work.recycle();

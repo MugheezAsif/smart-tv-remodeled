@@ -301,10 +301,11 @@ final class Widgets {
                 m.postTranslate((w - blur.getWidth() * k) / 2f, (ht - blur.getHeight() * k) / 2f);
                 s.setLocalMatrix(m);
                 p.setShader(s);
-                p.setAlpha(150);
+                boolean liquid = Ui.glassMode == 3;   // let the glass lens show through
+                p.setAlpha(liquid ? 70 : 150);
                 cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
                 p.setAlpha(255);
-                p.setShader(new LinearGradient(0, 0, w, 0, 0x8C05070C, 0xD905070C, Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0, 0, w, 0, liquid ? 0x1405070C : 0x8C05070C, liquid ? 0x5905070C : 0xD905070C, Shader.TileMode.CLAMP));
                 cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
                 p.setShader(null);
             });

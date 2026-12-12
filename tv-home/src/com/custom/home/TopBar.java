@@ -174,6 +174,8 @@ public class TopBar extends FrameLayout {
             if (i > 0) lp.leftMargin = Ui.dp(3.8f);
             row.addView(p, lp);
         }
+        // Liquid glass: a real lens behind the pages (draws nothing in the other glass styles).
+        pillBox.addView(new GlassView(c, Ui.dp(99), GlassView.LIGHT, true), new LayoutParams(-1, -1));
         pillBox.addView(row, new LayoutParams(-2, -2));
         addView(pillBox, new LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
 

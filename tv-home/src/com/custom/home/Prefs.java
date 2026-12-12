@@ -74,7 +74,7 @@ final class Prefs {
     static final Option WIDGETS_ON = new Option("widgets_on", "Widgets", true,
             new String[]{"on", "off"}, new String[]{"Shown", "Hidden"});
     static final Option GLASS = new Option("glass", "Glass", false,
-            new String[]{"frosted", "clear", "solid"}, new String[]{"Frosted", "Clear", "Solid (fastest)"});
+            new String[]{"frosted", "liquid", "clear", "solid"}, new String[]{"Frosted", "Liquid glass", "Clear", "Solid (fastest)"});
     static final Option GLOW = new Option("glow", "Ambient glow", false, new String[]{"on", "off"}, new String[]{"On", "Off"});
     static final Option TEXT = new Option("text", "Text size", false,
             new String[]{"normal", "large"}, new String[]{"Normal", "Large"});
@@ -145,7 +145,7 @@ final class Prefs {
 
     /** Applied once at start-up (and after changes) to the drawing switches in Ui. */
     static void applyGlobals(Context c) {
-        Ui.glassMode = is(c, GLASS, "clear") ? 1 : is(c, GLASS, "solid") ? 2 : 0;
+        Ui.glassMode = is(c, GLASS, "clear") ? 1 : is(c, GLASS, "solid") ? 2 : is(c, GLASS, "liquid") ? 3 : 0;
         Ui.glow = is(c, GLOW, "on");
         Ui.textScale = is(c, TEXT, "large") ? 1.15f : 1f;
         Ui.reduceMotion = is(c, MOTION, "reduced");
