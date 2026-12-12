@@ -194,13 +194,7 @@ public class GlassView extends FrameLayout {
 
     private static ColorMatrixColorFilter channel(int keep) {
         ColorMatrix m = new ColorMatrix();
-        m.setSaturation(1.25f);
-        ColorMatrix bright = new ColorMatrix(new float[]{
-                1.02f, 0, 0, 0, 2,
-                0, 1.02f, 0, 0, 2,
-                0, 0, 1.02f, 0, 2,
-                0, 0, 0, 1, 0});
-        m.postConcat(bright);
+        m.setSaturation(1.08f);
         if (keep >= 0) {
             float[] a = m.getArray();
             for (int row = 0; row < 3; row++) if (row != keep) for (int i = 0; i < 5; i++) a[row * 5 + i] = 0;
@@ -217,25 +211,70 @@ public class GlassView extends FrameLayout {
         return (float) Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r;
     }
 
-    /** Points spread so they crowd at both ends, where the lens bends. */
-    private static float[] spread(int n, float len) {
-        float[] a = new float[n + 1];
-        for (int i = 0; i <= n; i++) a[i] = (float) (len * (0.5 - 0.5 * Math.cos(Math.PI * i / n)));
+    // Smooth 2D gradient noise in about -0.7..0.7, like SVG's fractalNoise.
+    private static final int[] PERM = new int[512];
+    static {
+        int[] p = new int[256];
+        for (int i = 0; i < 256; i++) p[i] = i;
+        java.util.Random rnd = new java.util.Random(92);   // the example's seed
+        for (int i = 255; i > 0; i--) { int k = rnd.nextInt(i + 1); int t = p[i]; p[i] = p[k]; p[k] = t; }
+        for (int i = 0; i < 512; i++) PERM[i] = p[i & 255];
+    }
+
+    private static float grad(int h, float x, float y) {
+        switch (h & 7) {
+            case 0: return x + y; case 1: return x - y; case 2: return -x + y; case 3: return -x - y;
+            case 4: return x; case 5: return -x; case 6: return y; default: return -y;
+        }
+    }
+
+    private static float noise(float x, float y) {
+        int xi = (int) Math.floor(x), yi = (int) Math.floor(y);
+        float xf = x - xi, yf = y - yi;
+        xi &= 255; yi &= 255;
+        float u = xf * xf * xf * (xf * (xf * 6 - 15) + 10), v = yf * yf * yf * (yf * (yf * 6 - 15) + 10);
+        int aa = PERM[PERM[xi] + yi], ab = PERM[PERM[xi] + yi + 1], ba = PERM[PERM[xi + 1] + yi], bb = PERM[PERM[xi + 1] + yi + 1];
+        float x1 = grad(aa, xf, yf) + u * (grad(ba, xf - 1, yf) - grad(aa, xf, yf));
+        float x2 = grad(ab, xf, yf - 1) + u * (grad(bb, xf - 1, yf - 1) - grad(ab, xf, yf - 1));
+        return (x1 + v * (x2 - x1)) * 0.7f;
+    }
+
+    /** Two octaves, as in the example (baseFrequency 0.008, numOctaves 2). */
+    private static float fractal(float x, float y) {
+        return noise(x, y) + 0.5f * noise(x * 2 + 17.3f, y * 2 + 5.1f);
+    }
+
+    /** Grid lines every ~12 dp, plus extra ones crowded near both edges where the rim bends. */
+    private static float[] lines(float len, float band) {
+        java.util.TreeSet<Float> set = new java.util.TreeSet<>();
+        float step = Ui.dp(12);
+        int n = Math.max(2, Math.min(90, Math.round(len / step)));
+        for (int i = 0; i <= n; i++) set.add(len * i / n);
+        float[] near = {0.04f, 0.1f, 0.18f, 0.28f, 0.4f, 0.55f, 0.75f, 1f};
+        for (float f : near) {
+            float d = band * f;
+            if (d < len / 2f) { set.add(d); set.add(len - d); }
+        }
+        float[] a = new float[set.size()];
+        int k = 0;
+        for (Float f : set) a[k++] = f;
         return a;
     }
 
     private void buildMesh(int w, int h, float r) {
         meshW = w;
         meshH = h;
-        int nx = Math.max(8, Math.min(36, w / Ui.dp(10))), ny = Math.max(6, Math.min(22, h / Ui.dp(10)));
-        float[] xs = spread(nx, w), ys = spread(ny, h);
+        float band = r > 0 ? Math.min(Math.max(r * 1.15f, Ui.dp(14)), Math.min(w, h) * 0.45f) : Ui.dp(16);
+        float[] xs = lines(w, band), ys = lines(h, band);
+        int nx = xs.length - 1, ny = ys.length - 1;
         int count = (nx + 1) * (ny + 1);
         verts = new float[count * 2];
         texR = new float[count * 2];
         texG = new float[count * 2];
         texB = new float[count * 2];
-        float band = r > 0 ? Math.min(Math.max(r * 1.15f, Ui.dp(14)), Math.min(w, h) * 0.45f) : Ui.dp(16);
         float push = band * 0.55f;
+        // The example's warp: noise at 0.008 per CSS pixel, displacement scale 70 (so +-35 px).
+        float freq = 0.008f / Ui.density, scale = 35f * Ui.density * (style == DEEP ? 0.6f : 1f);
         int v = 0;
         for (int j = 0; j <= ny; j++) {
             for (int i = 0; i <= nx; i++) {
@@ -250,15 +289,18 @@ public class GlassView extends FrameLayout {
                     float len = (float) Math.hypot(gx, gy);
                     if (len > 0) { gx /= len; gy /= len; }
                 }
+                float nxv = fractal(x * freq, y * freq) * scale;
+                float nyv = fractal(x * freq + 41.7f, y * freq + 73.9f) * scale;
                 verts[v] = x;
                 verts[v + 1] = y;
-                // Pull the picture in from the edge: the rim magnifies what is just inside it.
-                texR[v] = x - gx * push * g * 0.9f;
-                texR[v + 1] = y - gy * push * g * 0.9f;
-                texG[v] = x - gx * push * g;
-                texG[v + 1] = y - gy * push * g;
-                texB[v] = x - gx * push * g * 1.12f;
-                texB[v + 1] = y - gy * push * g * 1.12f;
+                // Liquid warp everywhere, plus the rim magnifying what is just inside it;
+                // red, green and blue bend by slightly different amounts at the edge.
+                texR[v] = x + nxv - gx * push * g * 0.88f;
+                texR[v + 1] = y + nyv - gy * push * g * 0.88f;
+                texG[v] = x + nxv - gx * push * g;
+                texG[v + 1] = y + nyv - gy * push * g;
+                texB[v] = x + nxv - gx * push * g * 1.14f;
+                texB[v + 1] = y + nyv - gy * push * g * 1.14f;
                 v += 2;
             }
         }
@@ -271,7 +313,17 @@ public class GlassView extends FrameLayout {
                 tris[t++] = b; tris[t++] = d; tris[t++] = c;
             }
         }
+        // Specular: the example's "inset 1px 1px 0" highlight, a crisp line on the top and left
+        // inner edges (the shape minus itself moved 1 CSS pixel right and down).
+        android.graphics.Path a = new android.graphics.Path(), b = new android.graphics.Path();
+        a.addRoundRect(new RectF(0, 0, w, h), r, r, android.graphics.Path.Direction.CW);
+        float o = Ui.density;
+        b.addRoundRect(new RectF(o, o, w + o, h + o), r, r, android.graphics.Path.Direction.CW);
+        a.op(b, android.graphics.Path.Op.DIFFERENCE);
+        highlight = a;
     }
+
+    private android.graphics.Path highlight;
 
     private void drawLiquid(Canvas c) {
         int w = getWidth(), h = getHeight();
@@ -301,35 +353,43 @@ public class GlassView extends FrameLayout {
             flat.setColor(0xFF1A1E28);
             c.drawRect(rect, flat);
         }
-        // Darken enough for white text to read, more for full-screen pages.
-        flat.setColor(style == DEEP ? 0x9E080A10 : style == DARK ? 0x40000000 : 0x0A000000);
+        // Overlay: the example's 25 % white. Panels with text get a little shade under it
+        // so white writing still reads; full-screen pages much more.
+        if (style == DEEP) { flat.setColor(0x9E080A10); c.drawRect(rect, flat); }
+        else if (style == DARK) { flat.setColor(0x33000000); c.drawRect(rect, flat); }
+        flat.setColor(style == DEEP ? 0x14FFFFFF : style == DARK ? 0x2EFFFFFF : 0x40FFFFFF);
         c.drawRect(rect, flat);
-        c.drawRect(rect, wash);
-        c.drawRect(rect, sheen);
-        c.restore();
 
-        // Rim: thin 30 % border, then the diagonal highlight with a soft inner glow.
+        // Specular, as in the example: inset 0 0 5px white 75 % (a soft glow all round the inner
+        // edge, drawn as fading rings), then inset 1px 1px 0 white 75 % (the crisp top-left line).
         float dp = Ui.density;
+        float sigma = 2.5f * dp;
+        float k = style == DEEP ? 0.5f : 1f;
         flat.setStyle(Paint.Style.STROKE);
         flat.setStrokeWidth(Math.max(1f, dp * 0.5f));
-        flat.setColor(0x4DFFFFFF);
-        RectF e = new RectF(rect);
-        e.inset(flat.getStrokeWidth() / 2f, flat.getStrokeWidth() / 2f);
-        c.drawRoundRect(e, r, r, flat);
-        flat.setStyle(Paint.Style.FILL);
-        rim.setStyle(Paint.Style.STROKE);
-        float[] insets = {0.75f, 2f, 3.5f, 5f};
-        int[] alphas = {255, 60, 30, 12};
-        float[] widths = {1.25f, 1.5f, 1.5f, 1.5f};
-        for (int i = 0; i < insets.length; i++) {
-            rim.setStrokeWidth(widths[i] * dp);
-            rim.setAlpha(style == DEEP ? alphas[i] / 2 : alphas[i]);
+        RectF e = new RectF();
+        float step = flat.getStrokeWidth();
+        for (float in = step / 2f; in < sigma * 3f; in += step) {
+            // Edge of a blurred shadow: half strength at the rim, falling away inside.
+            double a = 0.75 * 0.5 * erfc(in / (sigma * Math.sqrt(2))) * k;
+            if (a < 0.01) break;
+            flat.setColor(Ui.withAlpha(0xFFFFFF, (int) Math.round(a * 255)));
             e.set(rect);
-            e.inset(insets[i] * dp, insets[i] * dp);
-            float rr = Math.max(0, r - insets[i] * dp);
-            c.drawRoundRect(e, rr, rr, rim);
+            e.inset(in, in);
+            float rr = Math.max(0, r - in);
+            c.drawRoundRect(e, rr, rr, flat);
         }
-        rim.setAlpha(255);
+        flat.setStyle(Paint.Style.FILL);
+        flat.setColor(Ui.withAlpha(0xFFFFFF, Math.round(0xBF * k)));
+        if (highlight != null) c.drawPath(highlight, flat);
+        c.restore();
+    }
+
+    /** Complementary error function (Abramowitz-Stegun), for the soft glow's fall-off. */
+    private static double erfc(double x) {
+        double t = 1.0 / (1.0 + 0.3275911 * x);
+        double y = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+        return y * Math.exp(-x * x);
     }
 
     private void drawLens(Canvas c, Bitmap b, boolean isNow, int alpha, int sw, int sh, boolean fringe) {

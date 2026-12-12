@@ -142,6 +142,8 @@ abstract class Widget extends FrameLayout {
         Ui.text(t, sp * S, weight, color);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
+        // Liquid glass is see-through: a soft dark halo keeps white text readable (as in the example).
+        if (Ui.glassMode == 3) t.setShadowLayer(Ui.dp(3), 0, 0, 0x99000000);
         return t;
     }
 
