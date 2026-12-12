@@ -3,10 +3,10 @@
 A fully custom home screen for TCL Android TVs, written from scratch with no Google TV or Play Store parts. It's built for 120 Hz and 4K.
 
 ## What it does
-- **Home:** 4K wallpapers that follow the time of day, a frosted-glass interface, an app dock and a left side menu with Search, Apps, Inputs, Art, Widgets, Phone and Settings.
+- **Home:** 4K wallpapers that follow the time of day, a frosted-glass interface, an app dock, widgets on the right, and a pill bar at the top with Home, Apps, Inputs, Art and Settings plus Wi‑Fi, headphones and the profile picture.
 - **Widgets:** 12 widgets, up to 3 on Home: Weather, Now playing, Clock, Family note, Photo frame, Countdown, Sun and moon, Air quality, World clocks, TV status, Quote of the day and Screen time. Weather and air quality come from Open-Meteo.
 - **Phone link:** scan a QR code to send notes and photos, or to set the weather city, a countdown date and world clocks. It only works on your home Wi-Fi.
-- **Customise:** wallpaper, clock style, dock, glass, text size, motion and sounds.
+- **Customise:** a settings panel on the left, Home shrunk into a live preview, and a strip of choices underneath, with photos for wallpapers and samples for clock styles; every change shows in the preview at once.
 - **Quick panel:** the remote's settings button opens it, with volume, eye comfort, sleep timer, Who's watching, inputs and settings.
 - **Eye comfort:** a dim, warm layer over every app, always on or after sunset.
 - **People:** separate profiles, plus kids profiles with chosen apps, a daily time limit and a parent PIN.
