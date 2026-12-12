@@ -52,7 +52,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private LinearLayout dock;
     private HorizontalScrollView dockScroll;
     private TextView focusHint;
-    private TextView focusTitle, greeting, credit;
+    private TextView focusTitle, greeting;
     private TopBar menu;
     private AppsPage appsPage;
     private InputsPage inputsPage;
@@ -218,12 +218,6 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         wlp.topMargin = Ui.dp(100.8f);
         home.addView(widgetCol, wlp);
 
-        credit = new TextView(this);
-        Ui.text(credit, 10, 400, 0x73FFFFFF);
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-        clp.rightMargin = Ui.dp(48);
-        clp.bottomMargin = Ui.dp(136);   // level with "Favourites", clear of the widgets
-        home.addView(credit, clp);
 
         // Put wallpaper, glow and Home on one stage, over a dimmed, blurred copy of the wallpaper.
         stage = new FrameLayout(this);
@@ -512,12 +506,6 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
     private void onWallpaper(Bitmap blur, Photos.Photo p) {
         GlassView.setSource(blur);
-        if (credit != null) {
-            credit.animate().alpha(0f).setDuration(300).withEndAction(() -> {
-                credit.setText(p.author.isEmpty() ? "" : "Photo · " + p.author);
-                credit.animate().alpha(1f).setDuration(600).start();
-            }).start();
-        }
     }
 
     private String greetSep = "";
