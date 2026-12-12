@@ -39,6 +39,8 @@ public class TopBar extends FrameLayout {
         void onMenuSelect(int item);
         /** Down out of the bar: put focus back on the current page. */
         void onMenuExit();
+        /** Down from the profile picture: the widgets on Home, otherwise the same as onMenuExit. */
+        default void onMenuExitRight() { onMenuExit(); }
         /** OK on the person at the right. */
         void onAvatar();
     }
@@ -129,7 +131,7 @@ public class TopBar extends FrameLayout {
             setOnKeyListener((v, code, e) -> {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
                 if (code == KeyEvent.KEYCODE_DPAD_LEFT) { pills.get(pills.size() - 1).requestFocus(); return true; }
-                if (code == KeyEvent.KEYCODE_DPAD_DOWN) { host.onMenuExit(); return true; }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) { host.onMenuExitRight(); return true; }
                 return code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT;
             });
         }

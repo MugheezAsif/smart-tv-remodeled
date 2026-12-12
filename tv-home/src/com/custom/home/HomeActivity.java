@@ -672,6 +672,15 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     }
 
     @Override
+    public void onMenuExitRight() {
+        if (openPage() == null && widgetCol.getChildCount() > 0 && widgetCol.getVisibility() == View.VISIBLE) {
+            widgetCol.getChildAt(0).requestFocus();
+        } else {
+            onMenuExit();
+        }
+    }
+
+    @Override
     public void onMenuExit() {
         Page p = openPage();
         if (p != null) {
@@ -829,11 +838,14 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             if (c == KeyEvent.KEYCODE_DPAD_LEFT && f != null && f.getParent() == dock && dock.indexOfChild(f) == 0) {
                 return true;
             }
-            if (c == KeyEvent.KEYCODE_DPAD_UP && f != null && f.getParent() == dock && widgetCol.getChildCount() == 0) {
+            // Up from the dock goes to the top bar; the widgets are reached with Right from the
+            // last tile, or Down from the profile picture.
+            if (c == KeyEvent.KEYCODE_DPAD_UP && f != null && f.getParent() == dock) {
                 menu.enter();
                 return true;
             }
-            if (f != null && f.getParent() == dock && c == KeyEvent.KEYCODE_DPAD_UP && widgetCol.getChildCount() > 0) {
+            if (c == KeyEvent.KEYCODE_DPAD_RIGHT && f != null && f.getParent() == dock
+                    && dock.indexOfChild(f) == dock.getChildCount() - 1 && widgetCol.getChildCount() > 0) {
                 widgetCol.getChildAt(widgetCol.getChildCount() - 1).requestFocus();
                 return true;
             }
