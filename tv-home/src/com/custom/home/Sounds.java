@@ -35,6 +35,45 @@ final class Sounds {
         play(pop);
     }
 
+    /**
+     * A soft rising chime for when the TV starts: three bell-like notes that ring into each other.
+     * Made once, played once, then freed.
+     */
+    static void chime() {
+        if (!on) return;
+        Store.BG.execute(() -> {
+            try {
+                int rate = 48000;
+                float[] notes = {523.25f, 659.25f, 783.99f, 1046.5f};
+                float[] at = {0f, 0.14f, 0.28f, 0.46f};
+                int len = (int) (rate * 2.2f);
+                short[] pcm = new short[len];
+                for (int i = 0; i < len; i++) {
+                    double t = i / (double) rate, v = 0;
+                    for (int n = 0; n < notes.length; n++) {
+                        double u = t - at[n];
+                        if (u < 0) continue;
+                        double env = Math.exp(-u * 2.6) * Math.min(1.0, u * 200);
+                        v += env * (Math.sin(2 * Math.PI * notes[n] * u) + 0.18 * Math.sin(4 * Math.PI * notes[n] * u));
+                    }
+                    pcm[i] = (short) (Math.max(-1, Math.min(1, v * 0.07)) * Short.MAX_VALUE);
+                }
+                AudioTrack t = new AudioTrack.Builder()
+                        .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .setBufferSizeInBytes(pcm.length * 2)
+                        .build();
+                t.write(pcm, 0, pcm.length);
+                t.play();
+                Store.UI.postDelayed(t::release, 2600);
+            } catch (Throwable ignored) { }
+        });
+    }
+
     private static void play(AudioTrack t) {
         if (t == null) return;
         try {

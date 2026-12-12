@@ -87,14 +87,23 @@ final class Prefs {
     static final Option MOTION = new Option("motion", "Motion", false,
             new String[]{"full", "reduced"}, new String[]{"Full", "Reduced"});
 
+    static final Option ART_SET = new Option("art_set", "Photos", true,
+            new String[]{"all", "auto", "mine"}, new String[]{"All photos", "Follow time of day", "Your photos"});
+    static final Option ART_EVERY = new Option("art_every", "Change every", true,
+            new String[]{"300", "120", "900", "3600"}, new String[]{"5 minutes", "2 minutes", "15 minutes", "1 hour"});
+    static final Option ART_WIDGETS = new Option("art_widgets", "Widgets", true,
+            new String[]{"weather,sky", "weather", "sky", "none"}, new String[]{"Weather and sky", "Weather", "Sky tonight", "None"});
+    static final Option ART_SAVER = new Option("art_saver", "Screensaver", false,
+            new String[]{"on", "off"}, new String[]{"Art mode", "TV's own"});
+
     static final Section[] SECTIONS = {
             new Section("Wallpaper", new Option[]{WP_SET, WP_EVERY, WP_MOTION}, ACTION_PHONE),
             new Section("Clock", new Option[]{CLOCK, CLOCK_24, DATE, GREETING}),
             new Section("Dock", new Option[]{DOCK_SIZE, DOCK_NAMES}),
             new Section("Widgets", new Option[]{WIDGETS_ON}, ACTION_WIDGETS),
-            new Section("Look", new Option[]{GLASS, GLOW, TEXT}),
+            new Section("Look and sound", new Option[]{GLASS, GLOW, TEXT, SOUNDS, MOTION}),
             new Section("Night", new Option[]{EYE, EYE_WARMTH}),
-            new Section("Sound and motion", new Option[]{SOUNDS, MOTION}),
+            new Section("Art mode", new Option[]{ART_SET, ART_EVERY, ART_WIDGETS, ART_SAVER}),
             new Section("People", new Option[0], ACTION_PROFILES),
     };
 

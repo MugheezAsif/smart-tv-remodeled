@@ -15,3 +15,6 @@ tv-home/screenshots/phase3/4-phone-page.png
 # Working files from choosing wallpapers
 photo-review/
 .DS_Store
+
+# Per-TV backups made by install-on-tv.sh (settings can include network names)
+tv-backup/*/

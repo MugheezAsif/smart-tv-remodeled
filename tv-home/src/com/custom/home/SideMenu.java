@@ -21,10 +21,10 @@ import java.util.List;
  */
 public class SideMenu extends FrameLayout {
 
-    static final int SEARCH = 0, HOME = 1, APPS = 2, INPUTS = 3, WIDGETS = 4, PHONE = 5, SETTINGS = 6;
-    private static final String[] LABELS = {"Search", "Home", "Apps", "Inputs", "Widgets", "Phone", "Settings"};
+    static final int SEARCH = 0, HOME = 1, APPS = 2, INPUTS = 3, ART = 4, WIDGETS = 5, PHONE = 6, SETTINGS = 7;
+    private static final String[] LABELS = {"Search", "Home", "Apps", "Inputs", "Art", "Widgets", "Phone", "Settings"};
     private static final int[] ICONS = {R.drawable.ic_search, R.drawable.ic_home, R.drawable.ic_apps,
-            R.drawable.ic_input, R.drawable.ic_widgets, R.drawable.ic_phone, R.drawable.ic_settings};
+            R.drawable.ic_input, R.drawable.ic_art, R.drawable.ic_widgets, R.drawable.ic_phone, R.drawable.ic_settings};
 
     interface Host {
         void onMenuSelect(int item);

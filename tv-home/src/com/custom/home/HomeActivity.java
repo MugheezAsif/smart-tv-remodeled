@@ -128,6 +128,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 ui.postDelayed(() -> { menu.pageOpening(); openPage(customisePage, SideMenu.SETTINGS); }, 400);
             }
             handleOpenExtra(getIntent());
+            ArtDream.apply(this);
+            maybeIntro(getIntent().getBooleanExtra("intro", false));
         }
     }
 
@@ -537,6 +539,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 break;
             case SideMenu.INPUTS:
                 openPage(inputsPage, SideMenu.INPUTS);
+                break;
+            case SideMenu.ART:
+                openArt(false);
                 break;
             case SideMenu.WIDGETS:
                 openPage(widgetsPage, SideMenu.WIDGETS);
@@ -1123,6 +1128,53 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     }
 
     /** A setting changed in Customise (or the quick panel): show it on Home now. */
+    /**
+     * The first time Home appears after the TV is switched on: a greeting on black, a soft
+     * chime, then the photo fades up from black and the clock rises into place.
+     */
+    private void maybeIntro(boolean force) {
+        long boot = (System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()) / 60_000;
+        boolean fresh = android.os.SystemClock.elapsedRealtime() < 10 * 60_000
+                && Store.prefs(this).getLong("intro_boot", -1) != boot;
+        if (!force && !fresh) return;
+        Store.prefs(this).edit().putLong("intro_boot", boot).apply();
+
+        final FrameLayout cover = new FrameLayout(this);
+        cover.setBackgroundColor(0xFF000000);
+        cover.setClickable(true);
+        final TextView hello = new TextView(this);
+        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        hello.setText(h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Good night");
+        Ui.text(hello, 30, 250, Ui.INK);
+        hello.setLetterSpacing(0.01f);
+        hello.setAlpha(0f);
+        hello.setTranslationY(Ui.dp(10));
+        cover.addView(hello, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        root.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+        clockBlock.animate().cancel();
+        clockBlock.setAlpha(0f);
+
+        hello.animate().alpha(1f).translationY(0).setStartDelay(250).setDuration(700).setInterpolator(Page.EASE)
+                .withStartAction(Sounds::chime).start();
+        ui.postDelayed(() -> {
+            hello.animate().alpha(0f).translationY(-Ui.dp(6)).setDuration(450).setInterpolator(Page.EASE).start();
+            cover.animate().alpha(0f).setStartDelay(250).setDuration(1100).setInterpolator(Page.EASE).withEndAction(() -> {
+                root.removeView(cover);
+            }).start();
+            clockBlock.setTranslationY(Ui.dp(14));
+            clockBlock.animate().alpha(1f).translationY(0).setStartDelay(800).setDuration(800).setInterpolator(Page.EASE).start();
+        }, 1700);
+    }
+
+    /** Full-screen art mode; any button comes back here. */
+    private void openArt(boolean night) {
+        goHome(false);
+        ui.postDelayed(() -> {
+            startActivity(new Intent(this, ArtActivity.class).putExtra("night", night));
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        }, 120);
+    }
+
     private void onPref(String key) {
         switch (key) {
             case "wp_set": case "wp_every": case "wp_motion":
@@ -1162,6 +1214,10 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             case "sounds":
                 Sounds.set(Prefs.is(this, Prefs.SOUNDS, "soft"));
                 Sounds.pop();
+                break;
+            case "art_saver":
+                if (!ArtDream.apply(this)) say("The TV didn't allow changing its screensaver");
+                else say(Prefs.is(this, Prefs.ART_SAVER, "on") ? "Art mode appears when the TV is left alone" : "The TV's own screensaver is back");
                 break;
             case "eye": case "eye_warmth":
                 if (TvService.instance == null) say("Eye comfort needs the Home helper, which is switched off");
@@ -1250,6 +1306,10 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             } else if ("inputs".equals(what) && !Prefs.kidsNow(this)) {
                 menu.pageOpening();
                 openPage(inputsPage, SideMenu.INPUTS);
+            } else if ("intro".equals(what)) {
+                maybeIntro(true);
+            } else if ("art".equals(what) || "art_night".equals(what)) {
+                openArt("art_night".equals(what));
             } else if ("customise".equals(what)) {
                 onMenuSelect(SideMenu.SETTINGS);
             }
