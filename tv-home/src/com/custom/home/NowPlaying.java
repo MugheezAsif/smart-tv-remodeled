@@ -178,6 +178,23 @@ final class NowPlaying {
         else controller.getTransportControls().play();
     }
 
+    /** Jump within the track; the position shows the new place at once. */
+    void seekTo(long ms) {
+        if (controller == null) return;
+        ms = Math.max(0, duration > 0 ? Math.min(duration - 500, ms) : ms);
+        controller.getTransportControls().seekTo(ms);
+        position = ms;
+        positionAt = SystemClock.elapsedRealtime();
+    }
+
+    /** Flip play/pause on screen straight away; the app's own report follows. */
+    void toggleNow() {
+        position = positionNow();
+        positionAt = SystemClock.elapsedRealtime();
+        playPause();
+        playing = !playing;
+    }
+
     void next() { if (controller != null) controller.getTransportControls().skipToNext(); }
 
     void previous() { if (controller != null) controller.getTransportControls().skipToPrevious(); }

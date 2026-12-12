@@ -93,6 +93,15 @@ abstract class Widget extends FrameLayout {
     /** OK pressed. */
     void onOk() { host.widgetOptions(this); }
 
+    /**
+     * A remote key while this widget has focus, before Home moves focus away. Return true to
+     * keep it (a widget with its own buttons inside).
+     */
+    boolean onKey(int code) { return false; }
+
+    /** The line under the widget's name while it is selected. */
+    String hint() { return "OK for more \u00B7 hold OK for options"; }
+
     /** Extra items for this widget's options popup. */
     List<OptionsMenu.Item> options() { return new ArrayList<>(); }
 

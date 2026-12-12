@@ -360,61 +360,91 @@ final class Widgets {
             col.addView(app);
             col.addView(title);
             col.addView(artist);
-            // Previous · play/pause · next, drawn small under the title (OK plays or pauses).
+            // Previous · play/pause · next: real buttons. While the card is selected, Left and Right
+            // move between them and OK presses the one that is lit.
             controls = new Draw(c, (cv, w, ht, p) -> {
                 if (!np.hasMedia()) return;
-                float cy = ht / 2f, s = ht * 0.26f;
-                p.setColor(0xB3FFFFFF);
-                float x = s * 1.2f;
-                skip(cv, p, x, cy, s, false);
-                float px = x + s * 4.2f;
-                p.setColor(0xFFFFFFFF);
-                cv.drawCircle(px, cy, ht * 0.5f, p);
-                p.setColor(0xFF0B0D12);
-                if (np.playing) {
-                    float bw = s * 0.34f, bh = s * 0.9f;
-                    cv.drawRoundRect(px - bw * 1.7f, cy - bh, px - bw * 0.5f, cy + bh, bw * 0.3f, bw * 0.3f, p);
-                    cv.drawRoundRect(px + bw * 0.5f, cy - bh, px + bw * 1.7f, cy + bh, bw * 0.3f, bw * 0.3f, p);
-                } else {
-                    android.graphics.Path tri = new android.graphics.Path();
-                    tri.moveTo(px - s * 0.6f, cy - s * 0.95f);
-                    tri.lineTo(px + s * 0.95f, cy);
-                    tri.lineTo(px - s * 0.6f, cy + s * 0.95f);
-                    tri.close();
-                    cv.drawPath(tri, p);
+                boolean on = hasFocus() || isFocused();
+                float cy = ht / 2f, R = ht * 0.38f, gap = ht * 1.12f;
+                for (int b = 0; b < 3; b++) {
+                    float cx = R + Widget.wd(3) + b * gap;
+                    boolean lit = on && sel == b;
+                    float k = press(b);
+                    float rr = R * k;
+                    if (lit) {
+                        p.setStyle(android.graphics.Paint.Style.STROKE);
+                        p.setStrokeWidth(Widget.wd(2));
+                        p.setColor(0x73FFFFFF);
+                        cv.drawCircle(cx, cy, rr + Widget.wd(3.5f), p);
+                        p.setStyle(android.graphics.Paint.Style.FILL);
+                    }
+                    p.setColor(lit ? 0xFFFFFFFF : b == 1 ? 0xE6FFFFFF : 0x29FFFFFF);
+                    cv.drawCircle(cx, cy, rr, p);
+                    p.setColor(lit || b == 1 ? 0xFF0B0D12 : 0xF2FFFFFF);
+                    float s = rr * 0.42f;
+                    if (b == 1) {
+                        if (np.playing) {
+                            float bw = s * 0.36f, bh = s * 0.95f;
+                            cv.drawRoundRect(cx - bw * 1.7f, cy - bh, cx - bw * 0.5f, cy + bh, bw * 0.3f, bw * 0.3f, p);
+                            cv.drawRoundRect(cx + bw * 0.5f, cy - bh, cx + bw * 1.7f, cy + bh, bw * 0.3f, bw * 0.3f, p);
+                        } else {
+                            android.graphics.Path tri = new android.graphics.Path();
+                            tri.moveTo(cx - s * 0.6f, cy - s * 1f);
+                            tri.lineTo(cx + s * 1f, cy);
+                            tri.lineTo(cx - s * 0.6f, cy + s * 1f);
+                            tri.close();
+                            cv.drawPath(tri, p);
+                        }
+                    } else {
+                        skip(cv, p, cx + (b == 0 ? -s * 0.15f : s * 0.15f), cy, s * 0.95f, b == 2);
+                    }
                 }
-                p.setColor(0xB3FFFFFF);
-                skip(cv, p, px + s * 4.2f, cy, s, true);
             });
-            col.addView(controls, lpMargin(Widget.wd(120), Widget.wd(22), 0, Widget.wd(8)));
+            col.addView(controls, lpMargin(Widget.wd(150), Widget.wd(34), 0, Widget.wd(7)));
             r.addView(col, lpMargin(0, -2, Widget.wd(14), 0));
             ((LinearLayout.LayoutParams) col.getLayoutParams()).weight = 1f;
             ((LinearLayout.LayoutParams) col.getLayoutParams()).gravity = android.view.Gravity.CENTER_VERTICAL;
             outer.addView(r);
 
-            // Progress with elapsed and remaining time, in the cover's colour.
+            // Progress with elapsed and remaining time, in the cover's colour. Down from the buttons
+            // lights it; then Left and Right skip back or ahead 10 seconds.
             progress = new Draw(c, (cv, w, ht, p) -> {
                 if (np.duration <= 0 || !np.hasMedia()) return;
+                boolean lit = (hasFocus() || isFocused()) && sel == 3;
                 long pos = Math.max(0, Math.min(np.duration, np.positionNow()));
-                float barH = Widget.wd(4), barY = Widget.wd(2);
-                p.setColor(0x33FFFFFF);
-                cv.drawRoundRect(0, barY, w, barY + barH, barH / 2f, barH / 2f, p);
+                float barH = Widget.wd(lit ? 6 : 4), barY = Widget.wd(8) - barH / 2f;
+                float pad = Widget.wd(6);
+                float bw = w - pad * 2;
+                p.setColor(lit ? 0x4DFFFFFF : 0x33FFFFFF);
+                cv.drawRoundRect(pad, barY, pad + bw, barY + barH, barH / 2f, barH / 2f, p);
                 float f = pos / (float) np.duration;
-                p.setColor(accent);
-                cv.drawRoundRect(0, barY, Math.max(barH, w * f), barY + barH, barH / 2f, barH / 2f, p);
+                p.setColor(lit ? 0xFFFFFFFF : accent);
+                cv.drawRoundRect(pad, barY, pad + Math.max(barH, bw * f), barY + barH, barH / 2f, barH / 2f, p);
+                float kx = pad + Math.max(barH / 2f, bw * f), ky = barY + barH / 2f;
+                if (lit) {
+                    p.setColor(0x59FFFFFF);
+                    cv.drawCircle(kx, ky, Widget.wd(10), p);
+                }
                 p.setColor(0xFFFFFFFF);
-                cv.drawCircle(Math.max(barH / 2f, w * f), barY + barH / 2f, barH * 1.1f, p);
+                cv.drawCircle(kx, ky, Widget.wd(lit ? 6.5f : 4.4f), p);
                 p.setTextSize(Widget.wd(10.5f));
-                p.setColor(0x99FFFFFF);
-                p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL));
+                p.setColor(lit ? 0xE6FFFFFF : 0x99FFFFFF);
+                p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, lit ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
                 float ty = ht - Widget.wd(2);
                 p.setTextAlign(android.graphics.Paint.Align.LEFT);
-                cv.drawText(clock(pos), 0, ty, p);
+                cv.drawText(clock(pos), pad, ty, p);
                 p.setTextAlign(android.graphics.Paint.Align.RIGHT);
-                cv.drawText("-" + clock(np.duration - pos), w, ty, p);
+                cv.drawText("-" + clock(np.duration - pos), w - pad, ty, p);
+                if (lit) {
+                    p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                    p.setColor(0xB3FFFFFF);
+                    p.setTypeface(android.graphics.Typeface.DEFAULT);
+                    cv.drawText("◀  10 s  ▶", w / 2f, ty, p);
+                }
                 p.setTextAlign(android.graphics.Paint.Align.LEFT);
             });
-            outer.addView(progress, lpMargin(-1, Widget.wd(22), 0, Widget.wd(12)));
+            outer.addView(progress, lpMargin(-1, Widget.wd(30), -Widget.wd(6), Widget.wd(8)));
+            ((LinearLayout.LayoutParams) progress.getLayoutParams()).rightMargin = -Widget.wd(6);
             content.addView(outer, new FrameLayout.LayoutParams(-1, -1));
         }
 
@@ -472,9 +502,70 @@ final class Widgets {
             if (np.playing && shown) post(tick);
         }
 
+        /** Which part is lit while the card is selected: 0 previous, 1 play/pause, 2 next, 3 the bar. */
+        private int sel = 1;
+        private int pressed = -1;
+        private long pressedAt;
+
+        /** A short squeeze on the button just pressed. */
+        private float press(int b) {
+            if (b != pressed) return 1f;
+            float t = (System.currentTimeMillis() - pressedAt) / 220f;
+            if (t >= 1f) { pressed = -1; return 1f; }
+            controls.postInvalidateOnAnimation();
+            return 1f - 0.16f * (float) Math.sin(Math.PI * t);
+        }
+
+        private void squeeze(int b) {
+            pressed = b;
+            pressedAt = System.currentTimeMillis();
+            controls.invalidate();
+        }
+
+        @Override protected void onFocusChanged(boolean gain, int dir, android.graphics.Rect prev) {
+            super.onFocusChanged(gain, dir, prev);
+            sel = 1;
+            controls.invalidate();
+            progress.invalidate();
+        }
+
+        @Override boolean onKey(int code) {
+            if (!np.hasMedia()) return false;
+            boolean bar = np.duration > 0;
+            switch (code) {
+                case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
+                    if (sel == 3) np.seekTo(np.positionNow() - 10_000);
+                    else if (sel > 0) sel--;
+                    else return false;
+                    break;
+                case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
+                    if (sel == 3) np.seekTo(np.positionNow() + 10_000);
+                    else if (sel < 2) sel++;
+                    else return false;
+                    break;
+                case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (sel < 3 && bar) sel = 3;
+                    else return false;
+                    break;
+                case android.view.KeyEvent.KEYCODE_DPAD_UP:
+                    if (sel == 3) sel = 1;
+                    else return false;
+                    break;
+                default:
+                    return false;
+            }
+            controls.invalidate();
+            progress.invalidate();
+            return true;
+        }
+
+        @Override String hint() { return "◀ ▶ choose · OK to press · ▼ to seek · hold OK for more"; }
+
         @Override void onOk() {
             if (!np.hasMedia()) { host.say("Nothing is playing"); return; }
-            np.playPause();
+            if (sel == 0) { np.previous(); squeeze(0); }
+            else if (sel == 2) { np.next(); squeeze(2); }
+            else { np.toggleNow(); squeeze(1); refresh(); onNowPlaying(); }
         }
 
         @Override List<OptionsMenu.Item> options() {

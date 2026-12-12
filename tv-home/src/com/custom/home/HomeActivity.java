@@ -849,6 +849,10 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 widgetCol.getChildAt(widgetCol.getChildCount() - 1).requestFocus();
                 return true;
             }
+            if (f instanceof Widget && f.getParent() == widgetCol && ((Widget) f).onKey(c)) {
+                Sounds.tick();
+                return true;
+            }
             if (f != null && f.getParent() == widgetCol) {
                 int i = widgetCol.indexOfChild(f);
                 if (c == KeyEvent.KEYCODE_DPAD_DOWN && i == widgetCol.getChildCount() - 1) { focusDock(false); return true; }
@@ -1021,7 +1025,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private void onWidgetFocus(View v) {
         glow.clear();
         String t = v instanceof Widget ? Widgets.title(((Widget) v).kind) : "Widgets";
-        focusHint.setText(v instanceof Widget ? "OK for more \u00B7 hold OK for options" : "OK to choose widgets");
+        focusHint.setText(v instanceof Widget ? ((Widget) v).hint() : "OK to choose widgets");
         if (!t.contentEquals(focusTitle.getText())) {
             focusTitle.setText(t);
             focusTitle.setAlpha(0f);
