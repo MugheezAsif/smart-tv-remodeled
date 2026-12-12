@@ -20,6 +20,30 @@ final class Sounds {
         if (!on) release();
     }
 
+    /**
+     * The TV plays its own click on every key press (Android's "sound effects" setting). With our
+     * sounds on, switch that off so the two don't play over each other, and put back what it was
+     * when ours are turned off.
+     */
+    static void stockClicks(android.content.Context c) {
+        try {
+            if (!android.provider.Settings.System.canWrite(c)) return;
+            android.content.ContentResolver cr = c.getContentResolver();
+            android.content.SharedPreferences p = Store.prefs(c);
+            String key = android.provider.Settings.System.SOUND_EFFECTS_ENABLED;
+            if (on) {
+                if (!p.contains("stock_clicks_before"))
+                    p.edit().putInt("stock_clicks_before", android.provider.Settings.System.getInt(cr, key, 1)).apply();
+                android.provider.Settings.System.putInt(cr, key, 0);
+            } else if (p.contains("stock_clicks_before")) {
+                android.provider.Settings.System.putInt(cr, key, p.getInt("stock_clicks_before", 1));
+                p.edit().remove("stock_clicks_before").apply();
+            }
+        } catch (Throwable ignored) {
+            // without permission the TV's click simply stays
+        }
+    }
+
     static void tick() {
         if (!on) return;
         long now = System.currentTimeMillis();

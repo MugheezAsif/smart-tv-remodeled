@@ -75,6 +75,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private int lastDir;
     private String focusedPkg;
     private boolean resumed;
+    /** Home is the screen in front (quick settings then uses the wallpaper glass). */
+    static volatile boolean inFront;
     private boolean firstDock = true;
     private TileView moving;
     private long lastHomeIntent;
@@ -101,6 +103,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         Ui.init(this);
         Prefs.applyGlobals(this);
         Sounds.set(Prefs.is(this, Prefs.SOUNDS, "soft"));
+        Sounds.stockClicks(this);
         TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 49.5f : 62f;
         applyDebug(getIntent());
         safe = HomeApp.inSafeMode(this);
@@ -909,6 +912,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     protected void onResume() {
         super.onResume();
         resumed = true;
+        inFront = true;
         if (!safe) {
             menu.refreshStatus();
             wallpaper.start();
@@ -929,6 +933,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     protected void onPause() {
         super.onPause();
         resumed = false;
+        inFront = false;
         ui.removeCallbacks(minute);
         ui.removeCallbacks(healthy);
         if (wallpaper != null) wallpaper.stop();
@@ -1324,6 +1329,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 break;
             case "sounds":
                 Sounds.set(Prefs.is(this, Prefs.SOUNDS, "soft"));
+                Sounds.stockClicks(this);
                 Sounds.pop();
                 break;
             case "art_saver":

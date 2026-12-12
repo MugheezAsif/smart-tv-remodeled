@@ -48,6 +48,7 @@ if [ ! -f "$DIR/UNDO.txt" ]; then
         echo "settings put secure accessibility_enabled 0"
         echo "dpm remove-active-admin --user 0 $PKG/.Admin"
         echo "appops set $PKG WRITE_SETTINGS default"
+        echo "settings put system sound_effects_enabled $(A shell settings get system sound_effects_enabled | tr -d '\r')"
     } > "$DIR/UNDO.txt"
     echo "Saved the TV's current setup to $DIR"
 fi

@@ -29,3 +29,6 @@ adb shell pm revoke com.custom.home android.permission.WRITE_SECURE_SETTINGS
 
 # Quick panel brightness (added 2026-12-12)
 adb shell appops set com.custom.home WRITE_SETTINGS default
+
+# TV key clicks are switched off while Home's own sounds are on (added 2026-12-12)
+adb shell settings put system sound_effects_enabled 1

@@ -65,6 +65,7 @@ final class QuickPanel extends FrameLayout {
             setFocusable(true);
             setClickable(true);
             bg.setCornerRadius(Ui.dp(13));
+            bg.setStroke(Math.max(1, Ui.dp(0.6f)), 0x1FFFFFFF);
             setBackground(bg);
             name = new TextView(c);
             name.setText(label);
@@ -96,10 +97,10 @@ final class QuickPanel extends FrameLayout {
 
         void paint() {
             boolean f = isFocused(), on = !f && active.getAsBoolean();
-            bg.setColor(f ? 0xFFFFFFFF : on ? 0x3DFFFFFF : 0x17FFFFFF);
+            bg.setColor(f ? 0xFFFFFFFF : on ? 0x38FFFFFF : 0x14FFFFFF);
+            bg.setStroke(Math.max(1, Ui.dp(0.6f)), f ? 0xFFFFFFFF : on ? 0x40FFFFFF : 0x1FFFFFFF);
             name.setTextColor(f ? 0xFF111111 : Ui.INK);
             value.setTextColor(f ? 0x99111111 : 0x99FFFFFF);
-            animate().scaleX(f ? 1.03f : 1f).scaleY(f ? 1.03f : 1f).setDuration(180).setInterpolator(Page.EASE).start();
         }
 
         @Override public boolean hasOverlappingRendering() { return false; }
@@ -123,6 +124,7 @@ final class QuickPanel extends FrameLayout {
             setFocusable(true);
             setClickable(true);
             bg.setCornerRadius(Ui.dp(13));
+            bg.setStroke(Math.max(1, Ui.dp(0.6f)), 0x1FFFFFFF);
             setBackground(bg);
             LinearLayout top = new LinearLayout(c);
             top.setOrientation(HORIZONTAL);
@@ -171,7 +173,8 @@ final class QuickPanel extends FrameLayout {
 
         void paint() {
             boolean f = isFocused();
-            bg.setColor(f ? 0xFFFFFFFF : 0x17FFFFFF);
+            bg.setColor(f ? 0xFFFFFFFF : 0x14FFFFFF);
+            bg.setStroke(Math.max(1, Ui.dp(0.6f)), f ? 0xFFFFFFFF : 0x1FFFFFFF);
             name.setTextColor(f ? 0xFF111111 : Ui.INK);
             value.setTextColor(f ? 0x99111111 : 0x99FFFFFF);
             track.invalidate();
@@ -194,6 +197,7 @@ final class QuickPanel extends FrameLayout {
             setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
             setClickable(true);
             bg.setCornerRadius(Ui.dp(14));
+            bg.setStroke(Math.max(1, Ui.dp(0.6f)), 0x1FFFFFFF);
             setBackground(bg);
             art = new ImageView(c);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -246,7 +250,8 @@ final class QuickPanel extends FrameLayout {
 
         void paint() {
             boolean f = isFocused();
-            bg.setColor(f ? 0xFFFFFFFF : 0x17FFFFFF);
+            bg.setColor(f ? 0xFFFFFFFF : 0x14FFFFFF);
+            bg.setStroke(Math.max(1, Ui.dp(0.6f)), f ? 0xFFFFFFFF : 0x1FFFFFFF);
             title.setTextColor(f ? 0xFF111111 : Ui.INK);
             line.setTextColor(f ? 0x99111111 : 0x99FFFFFF);
         }
@@ -268,24 +273,43 @@ final class QuickPanel extends FrameLayout {
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x00000000, 0x99000000}));
         addView(scrim, new LayoutParams(-1, -1));
 
+        // A floating glass card, like the cards on Home. Over Home it is frosted wallpaper; over
+        // an app or a film (where nothing behind can be blurred on this TV) a deep, see-through tint.
         drawer = new FrameLayout(c);
-        GradientDrawable dbg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xF7161A26, 0xF70C0E15});
-        drawer.setBackground(dbg);
+        final float radius = Ui.dp(24);
+        drawer.setClipToOutline(true);
+        drawer.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
+            }
+        });
+        if (HomeActivity.inFront) {
+            drawer.addView(new GlassView(c, radius, GlassView.DARK), new LayoutParams(-1, -1));
+            View dim = new View(c);
+            dim.setBackgroundColor(0x66080A10);
+            drawer.addView(dim, new LayoutParams(-1, -1));
+        } else {
+            drawer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xD91E2230, 0xE60D0F16}));
+        }
         View edge = new View(c);
-        edge.setBackgroundColor(0x2EFFFFFF);
-        drawer.addView(edge, new LayoutParams(Math.max(1, Ui.dp(0.7f)), -1, Gravity.START));
+        GradientDrawable eg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0, 0});
+        eg.setCornerRadius(radius);
+        eg.setColor(0);
+        eg.setStroke(Math.max(1, Ui.dp(0.75f)), 0x40FFFFFF);
+        edge.setBackground(eg);
+        drawer.addView(edge, new LayoutParams(-1, -1));
 
         ScrollView scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setClipToPadding(false);
-        scroll.setClipChildren(false);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(Ui.dp(26));   // also keeps a margin above and below the item in focus
         col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setClipChildren(false);
-        col.setPadding(Ui.dp(PAD), Ui.dp(40), Ui.dp(PAD), Ui.dp(28));
+        col.setPadding(Ui.dp(PAD), Ui.dp(30), Ui.dp(PAD), Ui.dp(24));
         scroll.addView(col, new LayoutParams(-1, -2));
-        drawer.addView(scroll, new LayoutParams(-1, -1));
+        drawer.addView(scroll, HomeActivity.inFront ? 2 : 0, new LayoutParams(-1, -1));
 
         // Heading, with the time, date and who is watching under it.
         TextView h = new TextView(c);
@@ -416,7 +440,9 @@ final class QuickPanel extends FrameLayout {
         keys.setPadding(0, Ui.dp(14), 0, 0);
         col.addView(keys);
 
-        addView(drawer, new LayoutParams(Ui.dp(WIDTH_DP), -1, Gravity.END));
+        LayoutParams dlp = new LayoutParams(Ui.dp(WIDTH_DP), -1, Gravity.END);
+        dlp.setMargins(0, Ui.dp(16), Ui.dp(16), Ui.dp(16));
+        addView(drawer, dlp);
     }
 
     private void addBar(Bar b, int topDp) {
@@ -445,14 +471,51 @@ final class QuickPanel extends FrameLayout {
 
     // ---------------------------------------------------------------- brightness, Wi‑Fi, Bluetooth
 
-    /** Screen brightness as a percentage of the system's 0–255 scale. */
+    /**
+     * The panel's backlight (0–100), through TCL's own picture library (com.tcl.tv.display):
+     * Android's brightness setting doesn't reach the backlight on this TV. Falls back to
+     * Android's setting on a TV without that library.
+     */
+    private static Object backlight;
+
+    private static Object backlightManager() {
+        if (backlight == null) {
+            try {
+                Class<?> k = Class.forName("com.tcl.tv.pq.tvsdk.TvBacklightManagerImpl");
+                backlight = k.getMethod("getInstance").invoke(null);
+            } catch (Throwable e) {
+                backlight = Boolean.FALSE;   // not a TCL TV, or no access
+            }
+        }
+        return backlight == Boolean.FALSE ? null : backlight;
+    }
+
     static int brightness(Context c) {
+        Object m = backlightManager();
+        if (m != null) {
+            try {
+                return Math.max(0, Math.min(100, (Integer) m.getClass().getMethod("getBacklight").invoke(m)));
+            } catch (Throwable ignored) { }
+        }
         int v = android.provider.Settings.System.getInt(c.getContentResolver(),
                 android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
         return Math.max(0, Math.min(100, Math.round(v * 100f / 255f / 10f) * 10));
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
     static void setBrightness(Context c, int percent) {
+        Object m = backlightManager();
+        if (m != null) {
+            try {
+                Class apply = Class.forName("com.tcl.tv.pq.EnApplyType");
+                Class act = Class.forName("com.tcl.tv.pq.EnTclActType");
+                m.getClass().getMethod("setBacklight", apply, int.class, act)
+                        .invoke(m, Enum.valueOf(apply, "EN_APPLY_CURRENT"), percent, Enum.valueOf(act, "EN_TCL_ACT_EXEC_SAVE"));
+                return;
+            } catch (Throwable e) {
+                android.util.Log.w("QuickPanel", "TCL backlight", e);
+            }
+        }
         if (!android.provider.Settings.System.canWrite(c)) {
             android.widget.Toast.makeText(c, "Brightness needs permission to change settings", android.widget.Toast.LENGTH_SHORT).show();
             return;
@@ -507,7 +570,7 @@ final class QuickPanel extends FrameLayout {
         });
         scrim.setAlpha(0f);
         scrim.animate().alpha(1f).setDuration(260).start();
-        drawer.setTranslationX(Ui.dp(WIDTH_DP));
+        drawer.setTranslationX(Ui.dp(WIDTH_DP + 16));
         drawer.animate().translationX(0).setDuration(360).setInterpolator(Page.EASE).start();
         View first = media.isFocusable() ? media : (tiles.isEmpty() ? null : tiles.get(0));
         if (first != null) first.requestFocus();
@@ -532,7 +595,7 @@ final class QuickPanel extends FrameLayout {
     void exit(Runnable done) {
         np.stop();
         scrim.animate().alpha(0f).setDuration(200).start();
-        drawer.animate().translationX(Ui.dp(WIDTH_DP)).setDuration(220).setInterpolator(Page.EASE)
+        drawer.animate().translationX(Ui.dp(WIDTH_DP + 16)).setDuration(220).setInterpolator(Page.EASE)
                 .withEndAction(done).start();
     }
 

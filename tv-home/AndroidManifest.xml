@@ -35,6 +35,9 @@
         android:hardwareAccelerated="true"
         android:largeHeap="false">
 
+        <!-- TCL's picture library, for the panel backlight in quick settings (absent on other TVs). -->
+        <uses-library android:name="com.tcl.tv.display" android:required="false" />
+
         <activity
             android:name=".HomeActivity"
             android:exported="true"
