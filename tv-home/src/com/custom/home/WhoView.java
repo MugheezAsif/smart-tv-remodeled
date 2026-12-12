@@ -61,7 +61,7 @@ final class WhoView extends FrameLayout {
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);
-        row.setPadding(0, Ui.dp(30), 0, 0);
+        row.setPadding(Ui.dp(16), Ui.dp(30), Ui.dp(16), Ui.dp(16));
         List<Prefs.Profile> all = Prefs.profiles(c);
         String cur = Prefs.currentId(c);
         View focus = null;

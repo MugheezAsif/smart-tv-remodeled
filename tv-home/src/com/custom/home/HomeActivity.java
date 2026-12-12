@@ -266,6 +266,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private LinearLayout clockBlock() {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
+        // Wide enough for the longest date and greeting, even under the small analogue face.
+        col.setMinimumWidth(Ui.dp(300));
         String style = Prefs.get(this, Prefs.CLOCK);
         String fmt = Prefs.get(this, Prefs.CLOCK_24);
         words = null;
@@ -653,7 +655,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         neighbour.animate().translationX(0).setDuration(260).setInterpolator(Page.EASE).start();
         moving.setTranslationX(delta * step);
         moving.animate().translationX(0).setDuration(260).setInterpolator(Page.EASE).start();
-        moving.post(() -> onTileFocus(moving));
+        final TileView moved = moving;
+        moved.post(() -> { if (moved.isAttachedToWindow()) onTileFocus(moved); });
     }
 
     private void openSettings() {

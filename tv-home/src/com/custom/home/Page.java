@@ -64,6 +64,19 @@ abstract class Page extends FrameLayout {
 
     abstract void build();
 
+    /**
+     * Arrow keys look for the next item inside the page first. Without this, the side menu's
+     * rows (wider than the slim menu looks) can win the search and steal focus.
+     */
+    @Override
+    public View focusSearch(View focused, int direction) {
+        if (open && focused != null) {
+            View v = android.view.FocusFinder.getInstance().findNextFocus(this, focused, direction);
+            if (v != null) return v;
+        }
+        return super.focusSearch(focused, direction);
+    }
+
     final GlassView glassBg;
     private boolean dirty;
 

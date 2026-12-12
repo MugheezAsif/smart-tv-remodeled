@@ -244,7 +244,26 @@ final class ProfilesPage extends Page {
                 count.setText(editing.allowed.size() + " chosen");
             });
             t.setOnLongClickListener(v -> true);
-            edgeKeys(t, n % cols == 0, n % cols == cols - 1, host);
+            final int index = n;
+            // Arrows move exactly one tile in the grid (the menu is only reached with ◀ from the first column).
+            t.setOnKeyListener((v, code, e) -> {
+                if (e.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+                int target;
+                switch (code) {
+                    case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
+                        if (index % cols == 0) { host.onPageExitLeft(); return true; }
+                        target = index - 1;
+                        break;
+                    case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
+                        target = index % cols == cols - 1 ? -1 : index + 1;
+                        break;
+                    case android.view.KeyEvent.KEYCODE_DPAD_UP: target = index - cols; break;
+                    case android.view.KeyEvent.KEYCODE_DPAD_DOWN: target = index + cols; break;
+                    default: return false;
+                }
+                if (target >= 0 && target < cards.size()) cards.get(target).requestFocus();
+                return true;
+            });
             row.addView(cellBox, new LinearLayout.LayoutParams(Ui.dp(112), -2));
             cards.add(t);
             n++;
