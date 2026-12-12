@@ -33,7 +33,7 @@ import java.util.List;
 public class HomeActivity extends Activity implements Apps.Listener, Page.Host, TopBar.Host,
         Widget.Host, WidgetsPage.Listener, Store.Listener, CustomisePage.Listener, ProfilesPage.Listener {
 
-    private static float TILE_DP = 82.6f;
+    private static float TILE_DP = 62f;   // a quarter smaller than the mockup's 82.6, by request
     /** Set before a restart for a new text size, so Customise opens again where it was. */
     private static boolean reopenCustomise;
 
@@ -101,7 +101,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         Ui.init(this);
         Prefs.applyGlobals(this);
         Sounds.set(Prefs.is(this, Prefs.SOUNDS, "soft"));
-        TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 66 : 82.6f;
+        TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 49.5f : 62f;
         applyDebug(getIntent());
         safe = HomeApp.inSafeMode(this);
         apps = new Apps(this, ui, this);
@@ -1304,7 +1304,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 restyleClock();
                 break;
             case "dock_size":
-                TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 66 : 82.6f;
+                TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 49.5f : 62f;
                 rebuildDock();
                 break;
             case "dock_names":
@@ -1373,7 +1373,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     /** Someone else is watching: their wallpaper, clock, apps and widgets. */
     private void applyProfile() {
         applyPerson();
-        TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 66 : 82.6f;
+        TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 49.5f : 62f;
         applyWallpaperPrefs();
         restyleClock();
         rebuildDock();
