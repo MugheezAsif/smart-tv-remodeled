@@ -1,80 +1,88 @@
 package com.custom.home;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
+import android.text.TextUtils;
+import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.TextClock;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 /**
- * The quick panel: slides in from the right over whatever is playing when you press the
- * remote's settings button. ◀ ▶ change a value, OK steps through it or opens the item.
+ * Quick settings, laid out like the design mockup: a dark panel that slides in from the right
+ * over whatever is on screen when the remote's settings button is pressed. At the top what is
+ * playing, then a grid of tiles (OK changes or opens one), then volume and brightness as bars
+ * (◀ ▶ move them).
  */
 final class QuickPanel extends FrameLayout {
 
-    static final int WIDTH_DP = 300;
+    static final int WIDTH_DP = 372;
     private static final int[] SLEEP = {0, 15, 30, 45, 60, 90, 120};
+    private static final int PAD = 28, GAP = 9;
 
     private final TvService svc;
     private final AudioManager audio;
     private final View scrim;
-    private final LinearLayout drawer, list;
-    private final List<Row> rows = new ArrayList<>();
+    private final FrameLayout drawer;
+    private final LinearLayout col;
+    private final List<Tile> tiles = new ArrayList<>();
+    private final List<Bar> bars = new ArrayList<>();
     private final boolean kids;
+    private final NowPlaying np;
+    private MediaCard media;
+    private final TextView sub;
 
-    /** One line: a name on the left, its value on the right. */
-    private final class Row extends LinearLayout {
+    /** dir: -1 left, 1 right, 0 OK. */
+    interface StepAction { void run(int dir); }
+
+    // ---------------------------------------------------------------- a tile in the grid
+
+    private final class Tile extends LinearLayout {
         final TextView name, value;
         final GradientDrawable bg = new GradientDrawable();
-        final Runnable refresh;
-        final StepAction step;
+        Runnable refresh;
+        java.util.function.BooleanSupplier active = () -> false;
 
-        Row(Context c, String label, Runnable refresh, StepAction step) {
+        Tile(Context c, String label, Runnable ok) {
             super(c);
-            this.refresh = refresh;
-            this.step = step;
-            setOrientation(HORIZONTAL);
+            setOrientation(VERTICAL);
             setGravity(Gravity.CENTER_VERTICAL);
-            setPadding(Ui.dp(14), 0, Ui.dp(14), 0);
+            setPadding(Ui.dp(14), 0, Ui.dp(12), 0);
             setFocusable(true);
             setClickable(true);
-            bg.setCornerRadius(Ui.dp(12));
-            bg.setColor(0xFFFFFFFF);
-            bg.setAlpha(0);
+            bg.setCornerRadius(Ui.dp(13));
             setBackground(bg);
-            name = new TextView(getContext());
+            name = new TextView(c);
             name.setText(label);
-            Ui.text(name, 13, 500, Ui.INK);
-            value = new TextView(getContext());
-            Ui.text(value, 12, 500, Ui.INK_MUTE);
-            value.setGravity(Gravity.END);
-            addView(name, new LayoutParams(0, -2, 1f));
-            addView(value, new LayoutParams(-2, -2));
-            setOnFocusChangeListener((v, has) -> paint(has));
-            setOnClickListener(v -> { step.run(0); update(); });
-            setOnKeyListener((v, code, e) -> {
-                if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
-                if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    step.run(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
-                    update();
-                    return true;
-                }
-                return false;
+            Ui.text(name, 12, 600, Ui.INK);
+            name.setSingleLine(true);
+            value = new TextView(c);
+            Ui.text(value, 10, 450, Ui.INK_MUTE);
+            value.setSingleLine(true);
+            value.setEllipsize(TextUtils.TruncateAt.END);
+            value.setPadding(0, Ui.dp(2), 0, 0);
+            addView(name);
+            addView(value);
+            setOnFocusChangeListener((v, has) -> paint());
+            setOnClickListener(v -> {
+                Sounds.pop();
+                if (ok != null) ok.run();
+                updateAll();
             });
-        }
-
-        void paint(boolean has) {
-            bg.setAlpha(has ? 255 : 0);
-            name.setTextColor(has ? 0xFF0B0D12 : Ui.INK);
-            value.setTextColor(has ? 0xB30B0D12 : Ui.INK_MUTE);
         }
 
         void update() {
@@ -83,149 +91,356 @@ final class QuickPanel extends FrameLayout {
             } catch (Throwable ignored) {
                 // a value that can't be read just stays as it was
             }
+            paint();
+        }
+
+        void paint() {
+            boolean f = isFocused(), on = !f && active.getAsBoolean();
+            bg.setColor(f ? 0xFFFFFFFF : on ? 0x3DFFFFFF : 0x17FFFFFF);
+            name.setTextColor(f ? 0xFF111111 : Ui.INK);
+            value.setTextColor(f ? 0x99111111 : 0x99FFFFFF);
+            animate().scaleX(f ? 1.03f : 1f).scaleY(f ? 1.03f : 1f).setDuration(180).setInterpolator(Page.EASE).start();
         }
 
         @Override public boolean hasOverlappingRendering() { return false; }
     }
 
-    /** dir: -1 left, 1 right, 0 OK. */
-    interface StepAction { void run(int dir); }
+    // ---------------------------------------------------------------- a full-width bar
+
+    private final class Bar extends LinearLayout {
+        final TextView name, value;
+        final GradientDrawable bg = new GradientDrawable();
+        final Widget.Draw track;
+        final java.util.function.IntSupplier read;   // 0..100, or -1 for muted
+        float shown = -1;
+
+        Bar(Context c, String label, java.util.function.IntSupplier read, StepAction step) {
+            super(c);
+            this.read = read;
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setPadding(Ui.dp(14), 0, Ui.dp(14), 0);
+            setFocusable(true);
+            setClickable(true);
+            bg.setCornerRadius(Ui.dp(13));
+            setBackground(bg);
+            LinearLayout top = new LinearLayout(c);
+            top.setOrientation(HORIZONTAL);
+            name = new TextView(c);
+            name.setText(label);
+            Ui.text(name, 12, 600, Ui.INK);
+            value = new TextView(c);
+            Ui.text(value, 10, 500, Ui.INK_MUTE);
+            top.addView(name, new LayoutParams(0, -2, 1f));
+            top.addView(value);
+            addView(top);
+            track = new Widget.Draw(c, (cv, w, h, p) -> {
+                boolean f = isFocused();
+                float r = h / 2f;
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(f ? 0x26000000 : 0x26FFFFFF);
+                cv.drawRoundRect(new RectF(0, 0, w, h), r, r, p);
+                float v = Math.max(0, shown) / 100f;
+                p.setColor(f ? 0xFF111111 : 0xFFFFFFFF);
+                if (v > 0) cv.drawRoundRect(new RectF(0, 0, Math.max(h, w * v), h), r, r, p);
+            });
+            LayoutParams tlp = new LayoutParams(-1, Ui.dp(4));
+            tlp.topMargin = Ui.dp(9);
+            addView(track, tlp);
+            setOnFocusChangeListener((v, has) -> paint());
+            setOnClickListener(v -> { step.run(0); updateAll(); });
+            setOnKeyListener((v, code, e) -> {
+                if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    step.run(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                    Sounds.tick();
+                    update();
+                    return true;
+                }
+                return false;
+            });
+        }
+
+        void update() {
+            int v;
+            try { v = read.getAsInt(); } catch (Throwable e) { v = 0; }
+            shown = v;
+            value.setText(v < 0 ? "Muted" : v + " %");
+            paint();
+        }
+
+        void paint() {
+            boolean f = isFocused();
+            bg.setColor(f ? 0xFFFFFFFF : 0x17FFFFFF);
+            name.setTextColor(f ? 0xFF111111 : Ui.INK);
+            value.setTextColor(f ? 0x99111111 : 0x99FFFFFF);
+            track.invalidate();
+        }
+
+        @Override public boolean hasOverlappingRendering() { return false; }
+    }
+
+    // ---------------------------------------------------------------- what is playing
+
+    private final class MediaCard extends LinearLayout {
+        final ImageView art;
+        final TextView title, line;
+        final GradientDrawable bg = new GradientDrawable();
+
+        MediaCard(Context c) {
+            super(c);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
+            setClickable(true);
+            bg.setCornerRadius(Ui.dp(14));
+            setBackground(bg);
+            art = new ImageView(c);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            art.setClipToOutline(true);
+            GradientDrawable artBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFF7A8A, 0xFF7B4DFF});
+            artBg.setCornerRadius(Ui.dp(9));
+            art.setBackground(artBg);
+            addView(art, new LayoutParams(Ui.dp(42), Ui.dp(42)));
+            LinearLayout t = new LinearLayout(c);
+            t.setOrientation(VERTICAL);
+            t.setPadding(Ui.dp(12), 0, 0, 0);
+            title = new TextView(c);
+            Ui.text(title, 12, 600, Ui.INK);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            line = new TextView(c);
+            Ui.text(line, 10, 450, Ui.INK_MUTE);
+            line.setSingleLine(true);
+            line.setEllipsize(TextUtils.TruncateAt.END);
+            line.setPadding(0, Ui.dp(2), 0, 0);
+            t.addView(title);
+            t.addView(line);
+            addView(t, new LayoutParams(0, -2, 1f));
+            setOnFocusChangeListener((v, has) -> paint());
+            setOnClickListener(v -> { np.playPause(); postDelayed(this::update, 300); });
+            setOnKeyListener((v, code, e) -> {
+                if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+                if (code == KeyEvent.KEYCODE_DPAD_RIGHT) { np.next(); return true; }
+                if (code == KeyEvent.KEYCODE_DPAD_LEFT) { np.previous(); return true; }
+                return false;
+            });
+            update();
+        }
+
+        void update() {
+            boolean has = np.hasMedia();
+            setFocusable(has);
+            if (has) {
+                title.setText(np.title);
+                String app = np.appLabel != null ? np.appLabel : "";
+                line.setText(app + (app.isEmpty() ? "" : " · ") + (np.playing ? "OK to pause" : "OK to play") + " · ◀ ▶ skip");
+                art.setImageBitmap(np.art);
+            } else {
+                title.setText("Nothing playing");
+                line.setText(np.allowed() ? "Music and videos show here" : "Allow Home to see what's playing");
+                art.setImageBitmap(null);
+            }
+            paint();
+        }
+
+        void paint() {
+            boolean f = isFocused();
+            bg.setColor(f ? 0xFFFFFFFF : 0x17FFFFFF);
+            title.setTextColor(f ? 0xFF111111 : Ui.INK);
+            line.setTextColor(f ? 0x99111111 : 0x99FFFFFF);
+        }
+
+        @Override public boolean hasOverlappingRendering() { return false; }
+    }
+
+    // ---------------------------------------------------------------- building
 
     QuickPanel(TvService svc) {
         super(svc);
         this.svc = svc;
-        audio = (AudioManager) svc.getSystemService(Context.AUDIO_SERVICE);
-        kids = Prefs.kidsNow(svc);
-        Context c = svc;
+        final Context c = svc;
+        audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        kids = Prefs.kidsNow(c);
+        Sounds.set(Prefs.is(c, Prefs.SOUNDS, "soft"));
 
         scrim = new View(c);
-        scrim.setBackground(new android.graphics.drawable.GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0x00000000, 0x80000000}));
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x00000000, 0x99000000}));
         addView(scrim, new LayoutParams(-1, -1));
 
-        drawer = new LinearLayout(c);
-        drawer.setOrientation(LinearLayout.VERTICAL);
-        drawer.setPadding(Ui.dp(14), Ui.dp(30), Ui.dp(14), Ui.dp(20));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF12151D);
-        float r = Ui.dp(26);
-        bg.setCornerRadii(new float[]{r, r, 0, 0, 0, 0, r, r});
-        drawer.setBackground(bg);
+        drawer = new FrameLayout(c);
+        GradientDrawable dbg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xF7161A26, 0xF70C0E15});
+        drawer.setBackground(dbg);
+        View edge = new View(c);
+        edge.setBackgroundColor(0x2EFFFFFF);
+        drawer.addView(edge, new LayoutParams(Math.max(1, Ui.dp(0.7f)), -1, Gravity.START));
 
-        // Header: time, date, who is watching.
-        TextClock clock = new TextClock(c);
-        clock.setFormat12Hour("h:mm");
-        clock.setFormat24Hour("H:mm");
-        Ui.text(clock, 34, 250, Ui.INK);
-        clock.setPadding(Ui.dp(14), 0, 0, 0);
-        drawer.addView(clock);
-        TextClock date = new TextClock(c);
-        date.setFormat12Hour("EEEE, d MMMM");
-        date.setFormat24Hour("EEEE, d MMMM");
-        Ui.text(date, 12, 500, Ui.INK_MUTE);
-        date.setPadding(Ui.dp(15), Ui.dp(4), 0, 0);
-        drawer.addView(date);
-        Prefs.Profile who = Prefs.current(c);
-        TextView person = new TextView(c);
-        long left = Prefs.leftMs(c, who);
-        person.setText(who.name + (who.kids ? "  ·  Kids" : "") + (left >= 0 ? "  ·  " + Prefs.leftText(left) : ""));
-        Ui.text(person, 12, 600, who.color);
-        person.setPadding(Ui.dp(15), Ui.dp(4), 0, Ui.dp(14));
-        drawer.addView(person);
-
-        list = new LinearLayout(c);
-        list.setOrientation(LinearLayout.VERTICAL);
-        // The rows scroll when they don't all fit; focus moving down brings the next one into view.
-        android.widget.ScrollView scroll = new android.widget.ScrollView(c);
+        ScrollView scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
-        scroll.addView(list, new LayoutParams(-1, -2));
-        drawer.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        scroll.setClipChildren(false);
+        col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setClipChildren(false);
+        col.setPadding(Ui.dp(PAD), Ui.dp(40), Ui.dp(PAD), Ui.dp(28));
+        scroll.addView(col, new LayoutParams(-1, -2));
+        drawer.addView(scroll, new LayoutParams(-1, -1));
 
-        // Volume: ◀ ▶ quieter / louder, OK mutes.
-        final Row[] vol = new Row[1];
-        vol[0] = add("Volume", () -> {
-            if (audio == null) { vol[0].value.setText("—"); return; }
-            boolean muted = audio.isStreamMute(AudioManager.STREAM_MUSIC);
-            vol[0].value.setText(muted ? "Muted" : String.valueOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC)));
+        // Heading, with the time, date and who is watching under it.
+        TextView h = new TextView(c);
+        h.setText("Quick settings");
+        Ui.text(h, 19, 300, Ui.INK);
+        h.setLetterSpacing(-0.01f);
+        col.addView(h);
+        sub = new TextView(c);
+        Ui.text(sub, 10.5f, 450, 0x99FFFFFF);
+        sub.setPadding(0, Ui.dp(3), 0, Ui.dp(16));
+        col.addView(sub);
+
+        np = new NowPlaying(c, () -> { if (media != null) media.update(); });
+        media = new MediaCard(c);
+        col.addView(media, new LinearLayout.LayoutParams(-1, Ui.dp(64)));
+
+        // The grid.
+        List<Tile> grid = new ArrayList<>();
+        if (!kids) {
+            Tile wifi = new Tile(c, "Wi‑Fi", () -> svc.openSettings(android.provider.Settings.ACTION_WIFI_SETTINGS));
+            wifi.refresh = () -> wifi.value.setText(network(c));
+            wifi.active = () -> !network(c).equals("Not connected");
+            grid.add(wifi);
+
+            Tile bt = new Tile(c, "Bluetooth", null);
+            bt.refresh = () -> bt.value.setText(bluetooth(c) + "  ·  hold OK to pair");
+            bt.active = () -> !bluetooth(c).equals("Off");
+            bt.setOnClickListener(v -> {
+                Sounds.pop();
+                android.bluetooth.BluetoothAdapter a = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+                if (a == null) return;
+                try {
+                    if (a.isEnabled()) a.disable(); else a.enable();
+                } catch (SecurityException ignored) { }
+                bt.value.setText(a.isEnabled() ? "Turning off…" : "Turning on…");
+                postDelayed(bt::update, 1500);
+                postDelayed(bt::update, 4000);
+            });
+            bt.setOnLongClickListener(v -> { svc.openSettings(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS); return true; });
+            grid.add(bt);
+        }
+
+        Tile eye = new Tile(c, "Eye comfort", () -> Prefs.step(c, Prefs.EYE, 1));
+        eye.refresh = () -> eye.value.setText(Prefs.label(c, Prefs.EYE)
+                + (Prefs.is(c, Prefs.EYE, "sunset") ? (TvService.eyeOnNow(c) ? " · on now" : " · off now") : ""));
+        eye.active = () -> TvService.eyeOnNow(c);
+        grid.add(eye);
+
+        Tile warm = new Tile(c, "Warmth", () -> {
+            String[] order = {"low", "medium", "high"};
+            String v = Prefs.get(c, Prefs.EYE_WARMTH);
+            int i = v.equals("low") ? 0 : v.equals("high") ? 2 : 1;
+            Prefs.set(c, Prefs.EYE_WARMTH, order[(i + 1) % 3]);
+        });
+        warm.refresh = () -> warm.value.setText(Prefs.label(c, Prefs.EYE_WARMTH));
+        grid.add(warm);
+
+        Tile sleep = new Tile(c, "Sleep timer", () -> {
+            int cur = svc.sleepMinutes(), i = 0;
+            for (int k = 0; k < SLEEP.length; k++) if (SLEEP[k] == cur) i = k;
+            svc.setSleep(SLEEP[(i + 1) % SLEEP.length]);
+        });
+        sleep.refresh = () -> {
+            int left = svc.sleepLeft();
+            sleep.value.setText(left == 0 ? "Off" : left + " min left");
+        };
+        sleep.active = () -> svc.sleepLeft() > 0;
+        grid.add(sleep);
+
+        Tile who = new Tile(c, "Who's watching", () -> svc.openInHome("who"));
+        who.refresh = () -> who.value.setText(Prefs.current(c).name);
+        grid.add(who);
+
+        if (!kids) {
+            Tile inputs = new Tile(c, "Inputs", () -> svc.openInHome("inputs"));
+            inputs.value.setText("HDMI, TV");
+            grid.add(inputs);
+            Tile custom = new Tile(c, "Customise", () -> svc.openInHome("customise"));
+            custom.value.setText("Wallpaper, clock, dock");
+            grid.add(custom);
+            Tile tv = new Tile(c, "TV settings", svc::openTvSettings);
+            tv.value.setText("Picture, sound, more");
+            grid.add(tv);
+        }
+        Tile off = new Tile(c, "Turn off", () -> {
+            svc.closePanel();
+            svc.goToSleep();
+        });
+        off.value.setText("Standby");
+        grid.add(off);
+
+        LinearLayout row = null;
+        for (int i = 0; i < grid.size(); i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(c);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setClipChildren(false);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, Ui.dp(54));
+                rlp.topMargin = Ui.dp(GAP);
+                col.addView(row, rlp);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+            if (i % 2 == 1) lp.leftMargin = Ui.dp(GAP);
+            row.addView(grid.get(i), lp);
+            tiles.add(grid.get(i));
+        }
+        if (grid.size() % 2 == 1) row.addView(new View(c), new LinearLayout.LayoutParams(0, -1, 1f));
+
+        // Volume and brightness bars.
+        addBar(new Bar(c, "Volume", () -> {
+            if (audio == null) return 0;
+            if (audio.isStreamMute(AudioManager.STREAM_MUSIC)) return -1;
+            int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+            return Math.round(audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100f / max);
         }, dir -> {
             if (audio == null) return;
             if (dir == 0) audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, 0);
             else audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
-        });
-
-        // Brightness: ◀ ▶ dimmer / brighter, in tenths.
-        final Row[] bright = new Row[1];
-        bright[0] = add("Brightness", () -> bright[0].value.setText(brightness(c) + " %"), dir -> {
+        }), 14);
+        addBar(new Bar(c, "Brightness", () -> brightness(c), dir -> {
             int now = brightness(c);
-            int next = dir == 0 ? (now >= 100 ? 10 : Math.min(100, now + 10)) : Math.max(10, Math.min(100, now + dir * 10));
-            setBrightness(c, next);
-        });
+            if (dir != 0) setBrightness(c, Math.max(10, Math.min(100, now + dir * 10)));
+        }), GAP);
 
-        // Wi‑Fi: what it is connected to; OK opens the TV's own network settings (apps can't
-        // switch Wi‑Fi on and off themselves any more).
-        final Row[] wifi = new Row[1];
-        wifi[0] = add("Wi‑Fi", () -> wifi[0].value.setText(network(c)), dir -> {
-            if (dir == 0) svc.openSettings(android.provider.Settings.ACTION_WIFI_SETTINGS);
-        });
-
-        // Bluetooth: ◀ ▶ off / on, OK opens pairing in the TV's settings.
-        final Row[] bt = new Row[1];
-        bt[0] = add("Bluetooth", () -> bt[0].value.setText(bluetooth(c)), dir -> {
-            android.bluetooth.BluetoothAdapter a = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
-            if (dir == 0 || a == null) { svc.openSettings(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS); return; }
-            try {
-                if (dir > 0 && !a.isEnabled()) a.enable();
-                else if (dir < 0 && a.isEnabled()) a.disable();
-            } catch (SecurityException ignored) { }
-            // The radio takes a moment to change; show the result when it has.
-            postDelayed(() -> bt[0].update(), 1500);
-            postDelayed(() -> bt[0].update(), 4000);
-        });
-
-        final Row[] eye = new Row[1];
-        eye[0] = add("Eye comfort", () -> eye[0].value.setText(Prefs.label(c, Prefs.EYE)
-                + (Prefs.is(c, Prefs.EYE, "sunset") ? (TvService.eyeOnNow(c) ? " (on)" : " (off now)") : "")),
-                dir -> Prefs.step(c, Prefs.EYE, dir < 0 ? -1 : 1));
-        final Row[] warm = new Row[1];
-        warm[0] = add("Warmth", () -> warm[0].value.setText(Prefs.label(c, Prefs.EYE_WARMTH)), dir -> {
-            String[] order = {"low", "medium", "high"};
-            String v = Prefs.get(c, Prefs.EYE_WARMTH);
-            int i = v.equals("low") ? 0 : v.equals("high") ? 2 : 1;
-            i = dir == 0 ? (i + 1) % 3 : Math.max(0, Math.min(2, i + dir));
-            Prefs.set(c, Prefs.EYE_WARMTH, order[i]);
-        });
-
-        final Row[] sleep = new Row[1];
-        sleep[0] = add("Sleep timer", () -> {
-            int left2 = svc.sleepLeft();
-            sleep[0].value.setText(left2 == 0 ? "Off" : left2 + " min");
-        }, dir -> {
-            int cur = svc.sleepMinutes(), i = 0;
-            for (int k = 0; k < SLEEP.length; k++) if (SLEEP[k] == cur) i = k;
-            i = dir < 0 ? Math.max(0, i - 1) : (dir == 0 ? (i + 1) % SLEEP.length : Math.min(SLEEP.length - 1, i + 1));
-            svc.setSleep(SLEEP[i]);
-        });
-
-        final Row[] whoRow = new Row[1];
-        whoRow[0] = add("Who's watching", () -> whoRow[0].value.setText(Prefs.current(c).name), dir -> {
-            if (dir == 0) svc.openInHome("who");
-        });
-        if (!kids) {
-            add("Inputs", null, dir -> { if (dir == 0) svc.openInHome("inputs"); }).value.setText("HDMI, TV");
-            add("Customise Home", null, dir -> { if (dir == 0) svc.openInHome("customise"); });
-            add("All TV settings", null, dir -> { if (dir == 0) svc.openTvSettings(); });
-        }
-        add("Turn off TV", null, dir -> {
-            if (dir == 0) {
-                svc.closePanel();
-                svc.goToSleep();
-            }
-        });
+        TextView keys = new TextView(c);
+        keys.setText("OK to change  ·  ◀ ▶ on the bars  ·  Back to close");
+        Ui.text(keys, 9.6f, 450, 0x73FFFFFF);
+        keys.setPadding(0, Ui.dp(14), 0, 0);
+        col.addView(keys);
 
         addView(drawer, new LayoutParams(Ui.dp(WIDTH_DP), -1, Gravity.END));
+    }
+
+    private void addBar(Bar b, int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(58));
+        lp.topMargin = Ui.dp(topDp);
+        col.addView(b, lp);
+        bars.add(b);
+    }
+
+    private void updateAll() {
+        paintSub();
+        media.update();
+        for (Tile t : tiles) t.update();
+        for (Bar b : bars) b.update();
+    }
+
+    private void paintSub() {
+        Context c = getContext();
+        Prefs.Profile who = Prefs.current(c);
+        long left = Prefs.leftMs(c, who);
+        String time = DateFormat.getTimeFormat(c).format(new Date());
+        String date = DateFormat.format("EEEE d MMMM", new Date()).toString();
+        sub.setText(time + "  ·  " + date + "  ·  " + who.name + (who.kids ? " (kids)" : "")
+                + (left >= 0 ? "  ·  " + Prefs.leftText(left) : ""));
     }
 
     // ---------------------------------------------------------------- brightness, Wi‑Fi, Bluetooth
@@ -280,52 +495,51 @@ final class QuickPanel extends FrameLayout {
         }
     }
 
-    private Row add(String label, Runnable refresh, StepAction step) {
-        Row row = new Row(getContext(), label, refresh, step != null ? step : d -> { });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(40));
-        lp.topMargin = rows.isEmpty() ? 0 : Ui.dp(2);
-        list.addView(row, lp);
-        rows.add(row);
-        final int i = rows.size() - 1;
-        row.setOnKeyListener(chain(row, i));
-        return row;
-    }
-
-    /** Up on the first row and Down on the last stay put; the other keys behave as the row says. */
-    private View.OnKeyListener chain(final Row row, final int index) {
-        return (v, code, e) -> {
-            if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
-            if (code == KeyEvent.KEYCODE_DPAD_UP && index == 0) return true;
-            if (code == KeyEvent.KEYCODE_DPAD_DOWN && index == rows.size() - 1) return true;
-            if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                row.step.run(code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
-                for (Row r2 : rows) r2.update();
-                return true;
-            }
-            return false;
-        };
-    }
+    // ---------------------------------------------------------------- in and out
 
     void enter() {
-        for (Row r : rows) r.update();
+        np.start();
+        updateAll();
+        // Android's own click would play over ours on every tile: silence it when ours is on.
+        silence(drawer, !Sounds.on);
+        getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
+            if (was != null && now != null) Sounds.tick();
+        });
         scrim.setAlpha(0f);
         scrim.animate().alpha(1f).setDuration(260).start();
         drawer.setTranslationX(Ui.dp(WIDTH_DP));
         drawer.animate().translationX(0).setDuration(360).setInterpolator(Page.EASE).start();
-        if (!rows.isEmpty()) rows.get(0).requestFocus();
-        // Keep the sleep timer's minutes current while the panel is open.
+        View first = media.isFocusable() ? media : (tiles.isEmpty() ? null : tiles.get(0));
+        if (first != null) first.requestFocus();
+        // Keep the sleep timer, clock and playing item current while the panel is open.
         postDelayed(new Runnable() {
             @Override public void run() {
-                for (Row r : rows) r.update();
-                if (isAttachedToWindow()) postDelayed(this, 15_000);
+                if (!isAttachedToWindow()) return;
+                updateAll();
+                postDelayed(this, 15_000);
             }
         }, 15_000);
     }
 
+    private static void silence(View v, boolean enabled) {
+        v.setSoundEffectsEnabled(enabled);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) silence(g.getChildAt(i), enabled);
+        }
+    }
+
     void exit(Runnable done) {
+        np.stop();
         scrim.animate().alpha(0f).setDuration(200).start();
         drawer.animate().translationX(Ui.dp(WIDTH_DP)).setDuration(220).setInterpolator(Page.EASE)
                 .withEndAction(done).start();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        np.stop();
     }
 
     /** A white rounded button used on full-screen messages. */

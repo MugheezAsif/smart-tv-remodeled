@@ -273,6 +273,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         setContentView(root);
         root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
             if (was != null && now != null) Sounds.tick();
+            // Android plays its own click on the view that gets focus (and on OK). With our
+            // sounds on, silence that click so the two don't play over each other.
+            if (now != null) now.setSoundEffectsEnabled(!Sounds.on);
             // The name under the clock belongs to the dock and widgets: hide it while the top bar is in use.
             boolean inBar = now != null && menu.isOpen();
             float a = inBar ? 0f : 1f;
