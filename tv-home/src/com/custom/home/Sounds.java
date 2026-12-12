@@ -28,7 +28,7 @@ final class Sounds {
         String v = Prefs.get(c, Prefs.SOUNDS);
         boolean enabled = !v.equals("off");
         if (!v.equals(style) || enabled != on) release();
-        style = v.equals("tap") ? "tap" : "soft";
+        style = v.equals("tap") || v.equals("bubble") ? v : "soft";
         on = enabled;
         if (on && style.equals("tap")) {
             final android.content.Context app = c.getApplicationContext();
@@ -65,7 +65,7 @@ final class Sounds {
                     .setBufferSizeInBytes(dataLen)
                     .build();
             t.write(all, dataAt, dataLen);
-            t.setVolume(0.6f);
+            t.setVolume(0.08f);   // the recording is loud: keep it a faint tap
             return t;
         } catch (Throwable e) {
             return null;
@@ -101,6 +101,7 @@ final class Sounds {
         long now = System.currentTimeMillis();
         if (now - lastTick < 45) return;   // holding a key: don't machine-gun
         lastTick = now;
+        if (tick == null && style.equals("bubble")) tick = bubble(1.0f);
         if (tick == null) {
             if (style.equals("tap")) return;   // still loading
             tick = make(new float[]{2400f}, 0.022f, 0.10f);
@@ -111,6 +112,12 @@ final class Sounds {
     static void pop() {
         if (!on) return;
         if (style.equals("tap")) { lastTick = System.currentTimeMillis(); play(tick); return; }   // the same tap for OK
+        if (style.equals("bubble")) {
+            if (pop == null) pop = bubble(0.8f);   // a slightly deeper bubble for OK
+            lastTick = System.currentTimeMillis();
+            play(pop);
+            return;
+        }
         if (pop == null) pop = make(new float[]{880f, 1320f}, 0.09f, 0.14f);
         play(pop);
     }
@@ -161,6 +168,39 @@ final class Sounds {
             t.reloadStaticData();
             t.play();
         } catch (Throwable ignored) { }
+    }
+
+    /**
+     * A small bubble pop: a sine whose pitch rises quickly (like a bubble bursting) with a soft
+     * start and a fast fade. pitch scales the whole sweep (1 = normal, lower = deeper).
+     */
+    private static AudioTrack bubble(float pitch) {
+        try {
+            int rate = 48000;
+            int len = (int) (rate * 0.06f);
+            short[] pcm = new short[len];
+            double phase = 0;
+            for (int i = 0; i < len; i++) {
+                double t = i / (double) rate;
+                double f = pitch * (380 + 1500 * (1 - Math.exp(-t * 55)));   // 380 Hz rising to ~1.9 kHz
+                phase += 2 * Math.PI * f / rate;
+                double env = Math.min(1.0, i / (rate * 0.003)) * Math.exp(-t * 70);
+                pcm[i] = (short) (Math.sin(phase) * env * 0.07 * Short.MAX_VALUE);
+            }
+            AudioTrack tr = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(pcm.length * 2)
+                    .build();
+            tr.write(pcm, 0, pcm.length);
+            return tr;
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     /** Notes played one after another, each fading out quickly. */
