@@ -267,7 +267,7 @@ final class QuickPanel extends FrameLayout {
         final Context c = svc;
         audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         kids = Prefs.kidsNow(c);
-        Sounds.set(Prefs.is(c, Prefs.SOUNDS, "soft"));
+        Sounds.configure(c);
 
         scrim = new View(c);
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x00000000, 0x99000000}));

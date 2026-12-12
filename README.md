@@ -29,3 +29,7 @@ The script first saves the TV's settings and app list to `tv-backup/<address>/`,
 bash install-on-tv.sh 192.168.0.50 --undo
 ```
 `tv-backup/UNDO-commands.txt` lists everything changed on the test TV, which also had some Google and TCL apps disabled by hand.
+
+## Credits
+
+The "Tap" interface sound is "Soft App Button Tap Sound #5" by Vadim_Makes_Sound on Pixabay (https://pixabay.com/sound-effects/film-special-effects-soft-app-button-tap-sound-5-547873/), used under the Pixabay Content License, trimmed to its first 83 ms.

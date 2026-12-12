@@ -102,7 +102,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         super.onCreate(saved);
         Ui.init(this);
         Prefs.applyGlobals(this);
-        Sounds.set(Prefs.is(this, Prefs.SOUNDS, "soft"));
+        Sounds.configure(this);
         Sounds.stockClicks(this);
         TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 49.5f : 62f;
         applyDebug(getIntent());
@@ -1340,7 +1340,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 ui.postDelayed(this::recreate, 250);
                 break;
             case "sounds":
-                Sounds.set(Prefs.is(this, Prefs.SOUNDS, "soft"));
+                Sounds.configure(this);
                 Sounds.stockClicks(this);
                 Sounds.pop();
                 break;

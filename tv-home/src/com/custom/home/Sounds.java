@@ -15,9 +15,61 @@ final class Sounds {
     private static AudioTrack tick, pop;
     private static long lastTick;
 
+    /** "soft" (made here from sine waves) or "tap" (a recorded button tap, assets/sounds/tap.wav). */
+    private static String style = "soft";
+
     static void set(boolean enabled) {
         on = enabled;
         if (!on) release();
+    }
+
+    /** Read the Interface sounds setting: Off, Soft or Tap. */
+    static void configure(android.content.Context c) {
+        String v = Prefs.get(c, Prefs.SOUNDS);
+        boolean enabled = !v.equals("off");
+        if (!v.equals(style) || enabled != on) release();
+        style = v.equals("tap") ? "tap" : "soft";
+        on = enabled;
+        if (on && style.equals("tap")) {
+            final android.content.Context app = c.getApplicationContext();
+            Store.BG.execute(() -> { AudioTrack t = fromAsset(app, "sounds/tap.wav"); Store.UI.post(() -> {
+                if (on && style.equals("tap") && tick == null) { tick = t; pop = null; } else if (t != null) t.release();
+            }); });
+        }
+    }
+
+    /** A 16‑bit PCM WAV from the app's assets, ready to play instantly. */
+    private static AudioTrack fromAsset(android.content.Context c, String name) {
+        try (java.io.InputStream in = c.getAssets().open(name)) {
+            byte[] all = new byte[in.available()];
+            int got = 0, n;
+            while (got < all.length && (n = in.read(all, got, all.length - got)) > 0) got += n;
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(all).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            int channels = b.getShort(22), rate = b.getInt(24);
+            int pos = 12, dataAt = -1, dataLen = 0;
+            while (pos + 8 <= all.length) {   // find the "data" chunk
+                String id = new String(all, pos, 4, "US-ASCII");
+                int len = b.getInt(pos + 4);
+                if (id.equals("data")) { dataAt = pos + 8; dataLen = Math.min(len, all.length - dataAt); break; }
+                pos += 8 + len;
+            }
+            if (dataAt < 0) return null;
+            AudioTrack t = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setChannelMask(channels == 2 ? AudioFormat.CHANNEL_OUT_STEREO : AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(dataLen)
+                    .build();
+            t.write(all, dataAt, dataLen);
+            t.setVolume(0.6f);
+            return t;
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     /**
@@ -49,12 +101,16 @@ final class Sounds {
         long now = System.currentTimeMillis();
         if (now - lastTick < 45) return;   // holding a key: don't machine-gun
         lastTick = now;
-        if (tick == null) tick = make(new float[]{2400f}, 0.022f, 0.10f);
+        if (tick == null) {
+            if (style.equals("tap")) return;   // still loading
+            tick = make(new float[]{2400f}, 0.022f, 0.10f);
+        }
         play(tick);
     }
 
     static void pop() {
         if (!on) return;
+        if (style.equals("tap")) { lastTick = System.currentTimeMillis(); play(tick); return; }   // the same tap for OK
         if (pop == null) pop = make(new float[]{880f, 1320f}, 0.09f, 0.14f);
         play(pop);
     }

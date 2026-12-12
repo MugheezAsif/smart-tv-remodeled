@@ -83,7 +83,7 @@ final class Prefs {
     static final Option EYE_WARMTH = new Option("eye_warmth", "Warmth", false,
             new String[]{"medium", "low", "high"}, new String[]{"Medium", "Low", "High"});
     static final Option SOUNDS = new Option("sounds", "Interface sounds", false,
-            new String[]{"off", "soft"}, new String[]{"Off", "Soft"});
+            new String[]{"off", "soft", "tap"}, new String[]{"Off", "Soft", "Tap"});
     static final Option MOTION = new Option("motion", "Motion", false,
             new String[]{"full", "reduced"}, new String[]{"Full", "Reduced"});
 
