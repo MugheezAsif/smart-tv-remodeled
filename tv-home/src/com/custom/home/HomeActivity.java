@@ -993,28 +993,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             if (k.equals(keepKind)) target = w;
             if (resumed) w.show(); else w.refresh();
         }
-        if (kinds.size() < Widgets.MAX) {
-            TextView add = new TextView(this);
-            add.setText(kinds.isEmpty() ? "+  Add widgets" : "+  Add widget");
-            Ui.text(add, 10, 600, Ui.INK_MUTE);
-            add.setGravity(Gravity.CENTER);
-            add.setFocusable(true);
-            add.setClickable(true);
-            final android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setCornerRadius(Ui.dp(15.4f));
-            bg.setColor(0x1AFFFFFF);
-            bg.setStroke(Ui.dp(1), 0x33FFFFFF, Ui.dp(5), Ui.dp(4));
-            add.setBackground(bg);
-            add.setOnFocusChangeListener((v, has) -> {
-                bg.setColor(has ? 0xFFFFFFFF : 0x1AFFFFFF);
-                add.setTextColor(has ? 0xFF0B0D12 : Ui.INK_MUTE);
-                add.animate().scaleX(has ? 1.04f : 1f).scaleY(has ? 1.04f : 1f).setDuration(220).setInterpolator(Page.EASE).start();
-            });
-            add.setOnClickListener(v -> openPage(widgetsPage, TopBar.WIDGETS));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(30));
-            if (widgetCol.getChildCount() > 0) lp.topMargin = Ui.dp(10.6f);
-            widgetCol.addView(add, lp);
-        }
+        // No "Add widget" card on Home: widgets are added from Customise › Widgets.
         for (int i = 0; i < widgetCol.getChildCount(); i++) {
             View v = widgetCol.getChildAt(i);
             v.setOnFocusChangeListener(chain(v.getOnFocusChangeListener(), (vv, has) -> { if (has) onWidgetFocus(vv); }));
