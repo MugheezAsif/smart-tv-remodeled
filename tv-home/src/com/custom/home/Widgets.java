@@ -274,7 +274,11 @@ final class Widgets {
     static final class NowPlayingW extends Widget implements NowPlaying.Listener {
         private final NowPlaying np;
         private final TextView title, artist, app;
-        private final Draw art, progress;
+        private final Draw art, progress, backdrop, controls;
+        /** Tiny copy of the artwork, stretched for a soft coloured backdrop; and its main colour. */
+        private android.graphics.Bitmap blur;
+        private android.graphics.Bitmap blurFrom;
+        private int accent = 0xFF1DB954;
         private final Runnable tick = new Runnable() {
             @Override public void run() {
                 progress.invalidate();
@@ -285,10 +289,32 @@ final class Widgets {
         NowPlayingW(Context c, Widget.Host h) {
             super(c, "nowplaying", h);
             np = new NowPlaying(c, this);
+
+            // Behind the content: the cover, blurred and darkened, so the card takes its colours.
+            backdrop = new Draw(c, (cv, w, ht, p) -> {
+                if (blur == null || !np.hasMedia()) return;
+                float rad = Ui.dp(15.4f);
+                android.graphics.BitmapShader s = new android.graphics.BitmapShader(blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                float k = Math.max(w / (float) blur.getWidth(), ht / (float) blur.getHeight()) * 1.15f;
+                m.setScale(k, k);
+                m.postTranslate((w - blur.getWidth() * k) / 2f, (ht - blur.getHeight() * k) / 2f);
+                s.setLocalMatrix(m);
+                p.setShader(s);
+                p.setAlpha(150);
+                cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
+                p.setAlpha(255);
+                p.setShader(new LinearGradient(0, 0, w, 0, 0x8C05070C, 0xD905070C, Shader.TileMode.CLAMP));
+                cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
+                p.setShader(null);
+            });
+            addView(backdrop, 1, new FrameLayout.LayoutParams(-1, -1));
+
+            LinearLayout outer = column(c);
             LinearLayout r = row(c);
             art = new Draw(c, (cv, w, ht, p) -> {
-                float rad = Widget.wd(12);
-                if (np.art != null) {
+                float rad = Widget.wd(10);
+                if (np.art != null && np.hasMedia()) {
                     android.graphics.BitmapShader s = new android.graphics.BitmapShader(np.art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
                     android.graphics.Matrix m = new android.graphics.Matrix();
                     float k = Math.max(w / (float) np.art.getWidth(), ht / (float) np.art.getHeight());
@@ -308,29 +334,128 @@ final class Widgets {
                     cv.drawRect(cx + w * 0.07f, ht * 0.28f, cx + w * 0.1f, cy, p);
                     cv.drawRect(cx + w * 0.07f, ht * 0.28f, cx + w * 0.24f, ht * 0.34f, p);
                 }
+                // Paused: dim the cover and show a play sign on it.
+                if (np.hasMedia() && !np.playing) {
+                    p.setColor(0x80000000);
+                    cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
+                    p.setColor(0xF2FFFFFF);
+                    float cx = w / 2f, cy = ht / 2f, a = w * 0.14f;
+                    android.graphics.Path tri = new android.graphics.Path();
+                    tri.moveTo(cx - a * 0.7f, cy - a);
+                    tri.lineTo(cx + a, cy);
+                    tri.lineTo(cx - a * 0.7f, cy + a);
+                    tri.close();
+                    cv.drawPath(tri, p);
+                }
             });
-            r.addView(art, lp(Widget.wd(56), Widget.wd(56)));
+            r.addView(art, lp(Widget.wd(76), Widget.wd(76)));
+
             LinearLayout col = column(c);
-            app = text(c, 10, 500, Ui.INK_FAINT);
-            title = text(c, 14, 600, Ui.INK);
+            app = text(c, 10, 600, Ui.INK_FAINT);
+            title = text(c, 16, 700, Ui.INK);
             artist = text(c, 12, 500, Ui.INK_MUTE);
-            title.setPadding(0, Widget.wd(3), 0, 0);
-            artist.setPadding(0, Widget.wd(1), 0, 0);
+            title.setPadding(0, Widget.wd(4), 0, 0);
+            artist.setPadding(0, Widget.wd(2), 0, 0);
             col.addView(app);
             col.addView(title);
             col.addView(artist);
+            // Previous · play/pause · next, drawn small under the title (OK plays or pauses).
+            controls = new Draw(c, (cv, w, ht, p) -> {
+                if (!np.hasMedia()) return;
+                float cy = ht / 2f, s = ht * 0.26f;
+                p.setColor(0xB3FFFFFF);
+                float x = s * 1.2f;
+                skip(cv, p, x, cy, s, false);
+                float px = x + s * 4.2f;
+                p.setColor(0xFFFFFFFF);
+                cv.drawCircle(px, cy, ht * 0.5f, p);
+                p.setColor(0xFF0B0D12);
+                if (np.playing) {
+                    float bw = s * 0.34f, bh = s * 0.9f;
+                    cv.drawRoundRect(px - bw * 1.7f, cy - bh, px - bw * 0.5f, cy + bh, bw * 0.3f, bw * 0.3f, p);
+                    cv.drawRoundRect(px + bw * 0.5f, cy - bh, px + bw * 1.7f, cy + bh, bw * 0.3f, bw * 0.3f, p);
+                } else {
+                    android.graphics.Path tri = new android.graphics.Path();
+                    tri.moveTo(px - s * 0.6f, cy - s * 0.95f);
+                    tri.lineTo(px + s * 0.95f, cy);
+                    tri.lineTo(px - s * 0.6f, cy + s * 0.95f);
+                    tri.close();
+                    cv.drawPath(tri, p);
+                }
+                p.setColor(0xB3FFFFFF);
+                skip(cv, p, px + s * 4.2f, cy, s, true);
+            });
+            col.addView(controls, lpMargin(Widget.wd(120), Widget.wd(22), 0, Widget.wd(8)));
+            r.addView(col, lpMargin(0, -2, Widget.wd(14), 0));
+            ((LinearLayout.LayoutParams) col.getLayoutParams()).weight = 1f;
+            ((LinearLayout.LayoutParams) col.getLayoutParams()).gravity = android.view.Gravity.CENTER_VERTICAL;
+            outer.addView(r);
+
+            // Progress with elapsed and remaining time, in the cover's colour.
             progress = new Draw(c, (cv, w, ht, p) -> {
                 if (np.duration <= 0 || !np.hasMedia()) return;
+                long pos = Math.max(0, Math.min(np.duration, np.positionNow()));
+                float barH = Widget.wd(4), barY = Widget.wd(2);
                 p.setColor(0x33FFFFFF);
-                cv.drawRoundRect(0, 0, w, ht, ht / 2f, ht / 2f, p);
-                p.setColor(0xE6FFFFFF);
-                float f = Math.max(0f, Math.min(1f, np.positionNow() / (float) np.duration));
-                cv.drawRoundRect(0, 0, w * f, ht, ht / 2f, ht / 2f, p);
+                cv.drawRoundRect(0, barY, w, barY + barH, barH / 2f, barH / 2f, p);
+                float f = pos / (float) np.duration;
+                p.setColor(accent);
+                cv.drawRoundRect(0, barY, Math.max(barH, w * f), barY + barH, barH / 2f, barH / 2f, p);
+                p.setColor(0xFFFFFFFF);
+                cv.drawCircle(Math.max(barH / 2f, w * f), barY + barH / 2f, barH * 1.1f, p);
+                p.setTextSize(Widget.wd(10.5f));
+                p.setColor(0x99FFFFFF);
+                p.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL));
+                float ty = ht - Widget.wd(2);
+                p.setTextAlign(android.graphics.Paint.Align.LEFT);
+                cv.drawText(clock(pos), 0, ty, p);
+                p.setTextAlign(android.graphics.Paint.Align.RIGHT);
+                cv.drawText("-" + clock(np.duration - pos), w, ty, p);
+                p.setTextAlign(android.graphics.Paint.Align.LEFT);
             });
-            col.addView(progress, lpMargin(-1, Widget.wd(3), 0, Widget.wd(6)));
-            r.addView(col, lpMargin(0, -2, Widget.wd(12), 0));
-            ((LinearLayout.LayoutParams) col.getLayoutParams()).weight = 1f;
-            content.addView(r, new FrameLayout.LayoutParams(-1, -1));
+            outer.addView(progress, lpMargin(-1, Widget.wd(22), 0, Widget.wd(12)));
+            content.addView(outer, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override float heightDp() { return 150; }
+
+        private static void skip(android.graphics.Canvas cv, android.graphics.Paint p, float cx, float cy, float s, boolean next) {
+            float d = next ? 1 : -1;
+            android.graphics.Path a = new android.graphics.Path();
+            a.moveTo(cx - d * s * 0.9f, cy - s * 0.8f);
+            a.lineTo(cx + d * s * 0.3f, cy);
+            a.lineTo(cx - d * s * 0.9f, cy + s * 0.8f);
+            a.close();
+            cv.drawPath(a, p);
+            float bx = cx + d * s * 0.45f;
+            cv.drawRect(Math.min(bx, bx + d * s * 0.28f), cy - s * 0.8f, Math.max(bx, bx + d * s * 0.28f), cy + s * 0.8f, p);
+        }
+
+        private static String clock(long ms) {
+            long t = Math.max(0, ms / 1000);
+            return (t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60);
+        }
+
+        /** Rebuild the blurred backdrop and accent colour when the artwork changes. */
+        private void tint() {
+            if (np.art == blurFrom) return;
+            blurFrom = np.art;
+            blur = null;
+            accent = 0xFF1DB954;
+            if (np.art == null) return;
+            try {
+                android.graphics.Bitmap src = np.art.getConfig() == android.graphics.Bitmap.Config.HARDWARE
+                        ? np.art.copy(android.graphics.Bitmap.Config.ARGB_8888, false) : np.art;
+                blur = android.graphics.Bitmap.createScaledBitmap(src, 6, 6, true);
+                android.graphics.Bitmap one = android.graphics.Bitmap.createScaledBitmap(blur, 1, 1, true);
+                float[] hsv = new float[3];
+                android.graphics.Color.colorToHSV(one.getPixel(0, 0), hsv);
+                hsv[1] = Math.min(1f, Math.max(0.45f, hsv[1] * 1.4f));
+                hsv[2] = Math.max(0.85f, hsv[2]);
+                accent = android.graphics.Color.HSVToColor(hsv);
+            } catch (Throwable e) {
+                blur = null;
+            }
         }
 
         @Override void onShow() { np.start(); }
@@ -363,20 +488,26 @@ final class Widgets {
         }
 
         @Override void bind() {
+            boolean media = np.allowed() && np.hasMedia();
             if (!np.allowed()) {
-                app.setText("Now playing");
+                app.setText("NOW PLAYING");
                 title.setText("Not allowed yet");
                 artist.setText("Needs media access");
             } else if (!np.hasMedia()) {
-                app.setText("Now playing");
+                app.setText("NOW PLAYING");
                 title.setText("Nothing playing");
                 artist.setText("Music and videos show here");
             } else {
-                app.setText(np.appLabel + (np.playing ? "" : " · Paused"));
+                app.setText((np.playing ? "Playing on " : "Paused · ") + np.appLabel);
                 title.setText(np.title);
                 artist.setText(np.artist == null ? "" : np.artist);
             }
+            tint();
+            controls.setVisibility(media ? VISIBLE : GONE);
+            progress.setVisibility(media && np.duration > 0 ? VISIBLE : GONE);
+            backdrop.invalidate();
             art.invalidate();
+            controls.invalidate();
             progress.invalidate();
         }
     }
