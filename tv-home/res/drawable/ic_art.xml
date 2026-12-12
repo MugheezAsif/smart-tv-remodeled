@@ -1,4 +1,0 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <!-- A framed picture: a mountain and a sun inside a thin frame. -->
-    <path android:fillColor="#FFFFFFFF" android:pathData="M4,3h16a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H4a2,2 0,0 1,-2 -2V5a2,2 0,0 1,2 -2zM4,5v14h16V5zM6,17l4,-5.5 3,3.8 2,-2.4 3,4.1zM15.5,7a1.6,1.6 0,1 1,0 3.2a1.6,1.6 0,1 1,0 -3.2z"/>
-</vector>

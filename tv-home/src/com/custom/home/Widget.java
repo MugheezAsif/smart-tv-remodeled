@@ -20,7 +20,14 @@ import java.util.List;
  */
 abstract class Widget extends FrameLayout {
 
-    static final int WIDTH_DP = 236;
+    /** Card width and the scale of everything inside a card, matching the design mockup. */
+    static final int WIDTH_DP = 221;
+    static final float S = 0.8f;
+
+    static int wd(float dp) { return Ui.dp(dp * S); }
+
+    /** Card height on screen for a widget designed at heightDp(). */
+    int cardHeight() { return Ui.dp((heightDp() - 22) * S + 23); }
 
     interface Host {
         void openPhonePage();
@@ -44,16 +51,16 @@ abstract class Widget extends FrameLayout {
         setFocusable(true);
         setClickable(true);
         setClipChildren(false);
-        addView(new GlassView(c, Ui.dp(20), GlassView.DARK), new LayoutParams(-1, -1));
+        addView(new GlassView(c, Ui.dp(15.4f), GlassView.DARK), new LayoutParams(-1, -1));
         content = new FrameLayout(c);
-        content.setPadding(Ui.dp(14), Ui.dp(11), Ui.dp(14), Ui.dp(11));
+        content.setPadding(Ui.dp(13.4f), Ui.dp(11.5f), Ui.dp(13.4f), Ui.dp(11.5f));
         addView(content, new LayoutParams(-1, -1));
         broken = text(c, 12, 500, Ui.INK_MUTE);
         broken.setText(Widgets.title(kind) + " isn't available right now");
         broken.setGravity(Gravity.CENTER);
         broken.setVisibility(GONE);
         addView(broken, new LayoutParams(-1, -1));
-        ring.setCornerRadius(Ui.dp(20));
+        ring.setCornerRadius(Ui.dp(15.4f));
         ring.setStroke(Ui.dp(2), 0xFFFFFFFF);
         ring.setColor(0);
         ring.setAlpha(0);
@@ -130,7 +137,7 @@ abstract class Widget extends FrameLayout {
 
     static TextView text(Context c, float sp, int weight, int color) {
         TextView t = new TextView(c);
-        Ui.text(t, sp, weight, color);
+        Ui.text(t, sp * S, weight, color);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         return t;

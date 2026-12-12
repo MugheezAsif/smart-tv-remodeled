@@ -30,10 +30,10 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 
-public class HomeActivity extends Activity implements Apps.Listener, Page.Host, SideMenu.Host,
+public class HomeActivity extends Activity implements Apps.Listener, Page.Host, TopBar.Host,
         Widget.Host, WidgetsPage.Listener, Store.Listener, CustomisePage.Listener, ProfilesPage.Listener {
 
-    private static float TILE_DP = 84;
+    private static float TILE_DP = 82.6f;
     /** Set before a restart for a new text size, so Customise opens again where it was. */
     private static boolean reopenCustomise;
 
@@ -45,11 +45,15 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private WallpaperView wallpaper;
     private GlowView glow;
     private FrameLayout home;
+    /** Wallpaper, glow and Home together: shrinks into the preview while Customise is open. */
+    private FrameLayout stage;
+    private View backdrop;
     private LinearLayout clockBlock;
     private LinearLayout dock;
     private HorizontalScrollView dockScroll;
+    private TextView focusHint;
     private TextView focusTitle, greeting, credit;
-    private SideMenu menu;
+    private TopBar menu;
     private AppsPage appsPage;
     private InputsPage inputsPage;
     private PhonePage phonePage;
@@ -97,7 +101,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         Ui.init(this);
         Prefs.applyGlobals(this);
         Sounds.set(Prefs.is(this, Prefs.SOUNDS, "soft"));
-        TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 68 : 84;
+        TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 66 : 82.6f;
         applyDebug(getIntent());
         safe = HomeApp.inSafeMode(this);
         apps = new Apps(this, ui, this);
@@ -125,7 +129,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             }
             if (reopenCustomise) {
                 reopenCustomise = false;
-                ui.postDelayed(() -> { menu.pageOpening(); openPage(customisePage, SideMenu.SETTINGS); }, 400);
+                ui.postDelayed(() -> { menu.pageOpening(); openPage(customisePage, TopBar.SETTINGS); }, 400);
             }
             handleOpenExtra(getIntent());
             ArtDream.apply(this);
@@ -200,7 +204,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         lp.leftMargin = Ui.dp(Ui.CONTENT_X);
-        lp.topMargin = Ui.dp(58);
+        lp.topMargin = Ui.dp(88);   // digits start at 10.5 % of the width, like the mockup
         clockBlock = clockBlock();
         home.addView(clockBlock, lp);
         home.addView(dockBlock(), new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
@@ -210,16 +214,35 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         widgetCol.setClipChildren(false);
         widgetCol.setClipToPadding(false);
         FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(Ui.dp(Widget.WIDTH_DP), -2, Gravity.TOP | Gravity.END);
-        wlp.rightMargin = Ui.dp(40);
-        wlp.topMargin = Ui.dp(40);
+        wlp.rightMargin = Ui.dp(48);
+        wlp.topMargin = Ui.dp(100.8f);
         home.addView(widgetCol, wlp);
 
         credit = new TextView(this);
         Ui.text(credit, 10, 400, 0x73FFFFFF);
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-        clp.rightMargin = Ui.dp(40);
-        clp.bottomMargin = Ui.dp(150);
+        clp.rightMargin = Ui.dp(48);
+        clp.bottomMargin = Ui.dp(136);   // level with "Favourites", clear of the widgets
         home.addView(credit, clp);
+
+        // Put wallpaper, glow and Home on one stage, over a dimmed, blurred copy of the wallpaper.
+        stage = new FrameLayout(this);
+        stage.setClipChildren(false);
+        for (View v : new View[]{wallpaper, glow, home}) {
+            ViewGroup.LayoutParams vlp = v.getLayoutParams();
+            root.removeView(v);
+            stage.addView(v, vlp);
+        }
+        final float previewR = Ui.dp(11.5f) / (CustomisePage.PREVIEW_W / 960f);
+        stage.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), previewR);
+            }
+        });
+        backdrop = new GlassView(this, 0, GlassView.DEEP);
+        backdrop.setVisibility(View.GONE);
+        root.addView(backdrop, 0, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(stage, 1, new FrameLayout.LayoutParams(-1, -1));
 
         appsPage = new AppsPage(this, this);
         root.addView(appsPage, new FrameLayout.LayoutParams(-1, -1));
@@ -235,8 +258,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         root.addView(profilesPage, new FrameLayout.LayoutParams(-1, -1));
         pages = new Page[]{appsPage, inputsPage, widgetsPage, phonePage, customisePage, profilesPage};
 
-        menu = new SideMenu(this, this);
-        root.addView(menu, new FrameLayout.LayoutParams(-1, -1));
+        menu = new TopBar(this, this);
+        root.addView(menu, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        applyPerson();
 
         options = new OptionsMenu(this);
         root.addView(options, new FrameLayout.LayoutParams(-1, -1));
@@ -253,7 +277,16 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
         wallpaper.setListener(this::onWallpaper);
         setContentView(root);
-        root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> { if (was != null && now != null) Sounds.tick(); });
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
+            if (was != null && now != null) Sounds.tick();
+            // The name under the clock belongs to the dock and widgets: hide it while the top bar is in use.
+            boolean inBar = now != null && menu.isOpen();
+            float a = inBar ? 0f : 1f;
+            if (focusTitle.getAlpha() != a && focusTitle.animate() != null) {
+                focusTitle.animate().alpha(a).setDuration(200).start();
+                focusHint.animate().alpha(a).setDuration(200).start();
+            }
+        });
         widgetCol.setVisibility(Prefs.is(this, Prefs.WIDGETS_ON, "on") ? View.VISIBLE : View.GONE);
 
         // Entrance: the clock fades up first, the dock follows (see rebuildDock).
@@ -261,8 +294,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         clockBlock.setTranslationY(Ui.dp(12));
         clockBlock.animate().alpha(1f).translationY(0).setStartDelay(120).setDuration(700).setInterpolator(Page.EASE).start();
         menu.setAlpha(0f);
-        menu.setTranslationX(-Ui.dp(16));
-        menu.animate().alpha(1f).translationX(0).setStartDelay(260).setDuration(600).setInterpolator(Page.EASE).start();
+        menu.setTranslationY(-Ui.dp(10));
+        menu.animate().alpha(1f).translationY(0).setStartDelay(260).setDuration(600).setInterpolator(Page.EASE).start();
     }
 
     private LinearLayout clockBlock() {
@@ -280,41 +313,51 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             clock.setFormat12Hour(fmt.equals("24") ? h24 : h12);
             clock.setFormat24Hour(fmt.equals("12") ? h12 : h24);
             if (style.equals("stacked")) {
-                Ui.text(clock, 58, 600, Ui.INK);
+                Ui.text(clock, 76, 500, Ui.INK);
                 clock.setLineSpacing(0, 0.82f);
                 clock.setLetterSpacing(-0.02f);
             } else {
-                Ui.text(clock, 64, 200, Ui.INK);
-                clock.setLetterSpacing(-0.03f);
+                Ui.text(clock, 92, 200, Ui.INK);   // 9.6 % of the screen width
+                clock.setLetterSpacing(-0.04f);
             }
             if (Ui.textShadow) clock.setShadowLayer(Ui.dp(14), 0, Ui.dp(2), 0x59000000);
             col.addView(clock);
         } else if (style.equals("analogue")) {
             face = new ClockFace(this);
-            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(Ui.dp(104), Ui.dp(104));
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(Ui.dp(120), Ui.dp(120));
             flp.bottomMargin = Ui.dp(4);
             col.addView(face, flp);
         } else if (style.equals("words")) {
             words = new TextView(this);
-            Ui.text(words, 30, 300, Ui.INK);
+            Ui.text(words, 34, 250, Ui.INK);
             words.setMaxWidth(Ui.dp(380));
             words.setLineSpacing(0, 1.05f);
             if (Ui.textShadow) words.setShadowLayer(Ui.dp(10), 0, Ui.dp(2), 0x66000000);
             col.addView(words);
             updateClockStyles();
         }
+        // "Saturday 12 December · Good evening" on one line under the clock.
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setPadding(Ui.dp(4), 0, 0, 0);
         TextClock date = new TextClock(this);
-        date.setFormat12Hour("EEEE, d MMMM");
-        date.setFormat24Hour("EEEE, d MMMM");
-        Ui.text(date, 14, 500, Ui.INK_SOFT);
-        date.setPadding(Ui.dp(3), Ui.dp(6), 0, 0);
+        date.setFormat12Hour("EEEE d MMMM");
+        date.setFormat24Hour("EEEE d MMMM");
+        Ui.text(date, 13, 400, 0xCCFFFFFF);
         if (Ui.textShadow) date.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x99000000);
-        if (Prefs.is(this, Prefs.DATE, "on")) col.addView(date);
+        boolean showDate = Prefs.is(this, Prefs.DATE, "on");
+        if (showDate) line.addView(date);
         greeting = new TextView(this);
-        Ui.text(greeting, 12, 500, Ui.INK_MUTE);
-        greeting.setPadding(Ui.dp(3), Ui.dp(3), 0, 0);
+        Ui.text(greeting, 13, 400, 0xCCFFFFFF);
         if (Ui.textShadow) greeting.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x99000000);
-        if (Prefs.is(this, Prefs.GREETING, "on")) col.addView(greeting);
+        greetSep = showDate ? " \u00B7 " : "";
+        if (Prefs.is(this, Prefs.GREETING, "on")) line.addView(greeting);
+        if (line.getChildCount() > 0) {
+            // The big clock's font leaves room below the digits; pull the date up into it.
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
+            if (style.equals("large")) llp.topMargin = -Ui.dp(12);
+            col.addView(line, llp);
+        }
         updateGreeting();
         // Rendered once into a GPU layer: the soft text shadows are not redrawn every frame.
         col.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -326,23 +369,36 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         col.setOrientation(LinearLayout.VERTICAL);
         col.setClipChildren(false);
         col.setClipToPadding(false);
-        col.setPadding(0, 0, 0, Ui.dp(26));
+        // Tile bottoms sit 3.4 % of the screen width above the bottom edge, as in the mockup.
+        col.setPadding(0, 0, 0, Ui.dp(14.6f));
 
+        // The selected app's name and what OK does, well above the dock.
         focusTitle = new TextView(this);
-        Ui.text(focusTitle, 18, 600, Ui.INK);
+        Ui.text(focusTitle, 15, 500, Ui.INK);
         focusTitle.setSingleLine(true);
         focusTitle.setEllipsize(TextUtils.TruncateAt.END);
-        focusTitle.setPadding(Ui.dp(Ui.CONTENT_X), 0, Ui.dp(40), Ui.dp(2));
+        focusTitle.setPadding(Ui.dp(Ui.CONTENT_X), 0, Ui.dp(48), 0);
         if (Ui.textShadow) focusTitle.setShadowLayer(Ui.dp(8), 0, Ui.dp(1), 0x80000000);
         focusTitle.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         col.addView(focusTitle);
+        focusHint = new TextView(this);
+        Ui.text(focusHint, 10, 400, 0xAAFFFFFF);
+        focusHint.setPadding(Ui.dp(Ui.CONTENT_X), Ui.dp(2), Ui.dp(48), Ui.dp(48.8f));
+        if (Ui.textShadow) focusHint.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x80000000);
+        col.addView(focusHint);
+        TextView fav = new TextView(this);
+        fav.setText("Favourites");
+        Ui.text(fav, 10, 400, 0xBBFFFFFF);
+        fav.setPadding(Ui.dp(Ui.CONTENT_X + 2), 0, 0, Ui.dp(1));
+        if (Ui.textShadow) fav.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x80000000);
+        col.addView(fav);
 
         dockScroll = new HorizontalScrollView(this);
         dockScroll.setHorizontalScrollBarEnabled(false);
         dockScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         dockScroll.setClipChildren(false);
         // Tiles scrolling left disappear at the menu edge instead of sliding under it.
-        dockScroll.setPadding(Ui.dp(Ui.CONTENT_X - 12), 0, 0, 0);
+        dockScroll.setPadding(Ui.dp(Ui.CONTENT_X - 12), 0, 0, 0);   // tile edges line up with the clock
         dockScroll.setClipToPadding(true);
         dockScroll.setSmoothScrollingEnabled(true);
         dock = new LinearLayout(this);
@@ -396,7 +452,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             dock.addView(t, new LinearLayout.LayoutParams(size, size + (names ? TileView.labelHeight() : 0)));
         }
         TileView plus = new TileView(this, null, TileView.PLUS, TILE_DP);
-        plus.setOnClickListener(v -> openPage(appsPage, SideMenu.APPS));
+        plus.setOnClickListener(v -> openPage(appsPage, TopBar.APPS));
         plus.setOnFocusChangeListener((v, has) -> { if (has) onTileFocus((TileView) v); });
         if (names) plus.showName(true);
         dock.addView(plus, new LinearLayout.LayoutParams(size, size + (names ? TileView.labelHeight() : 0)));
@@ -428,6 +484,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         lastDir = 0;
         focusedPkg = t.app != null ? t.app.pkg : null;
         String title = t.app != null ? t.app.label : "Add apps";
+        focusHint.setText(t.app != null ? "OK to open \u00B7 hold OK for options" : "OK to choose apps for the dock");
         if (!title.contentEquals(focusTitle.getText())) {
             focusTitle.setText(title);
             focusTitle.setAlpha(0f);
@@ -463,6 +520,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         }
     }
 
+    private String greetSep = "";
+
     private void updateGreeting() {
         if (greeting == null) return;
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
@@ -471,7 +530,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (Prefs.profiles(this).size() > 1) g += ", " + p.name;
         long left = Prefs.leftMs(this, p);
         if (left >= 0) g += "  ·  " + Prefs.leftText(left);
-        greeting.setText(g);
+        greeting.setText(greetSep + g);
     }
 
     // ---------------------------------------------------------------- pages and menu
@@ -492,24 +551,55 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         home.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         glow.clear();
         menu.setCurrent(item);
+        menu.setShown(p != customisePage);
         p.show();
-        // Once the page's glass covers it, stop drawing the home screen underneath.
         ui.removeCallbacks(hideHome);
+        if (p == customisePage) {
+            home.setVisibility(View.VISIBLE);
+            preview(true);
+            return;
+        }
+        preview(false);
+        // Once the page's glass covers it, stop drawing the home screen underneath.
         ui.postDelayed(hideHome, 320);
+    }
+
+    /** Shrink Home into Customise's preview frame, or put it back full screen. */
+    private void preview(boolean on) {
+        if (on == (stage.getScaleX() < 1f) && (on || backdrop.getVisibility() == View.GONE)) return;
+        float s = CustomisePage.PREVIEW_W / 960f;
+        stage.setPivotX(0);
+        stage.setPivotY(0);
+        if (on) {
+            backdrop.setVisibility(View.VISIBLE);
+            stage.setClipToOutline(true);
+            stage.animate().scaleX(s).scaleY(s)
+                    .translationX(Ui.dp(CustomisePage.PREVIEW_X)).translationY(Ui.dp(CustomisePage.PREVIEW_Y))
+                    .setDuration(Ui.reduceMotion ? 0 : 420).setInterpolator(Page.EASE).withLayer().withEndAction(null).start();
+        } else {
+            stage.animate().scaleX(1f).scaleY(1f).translationX(0).translationY(0)
+                    .setDuration(Ui.reduceMotion ? 0 : 360).setInterpolator(Page.EASE).withLayer().withEndAction(() -> {
+                        if (stage.getScaleX() < 1f) return;
+                        stage.setClipToOutline(false);
+                        backdrop.setVisibility(View.GONE);
+                    }).start();
+        }
     }
 
     private final Runnable hideHome = () -> { if (anyPageOpen()) home.setVisibility(View.INVISIBLE); };
 
     private void goHome(boolean firstTile) {
         for (Page p : pages) if (p.open) p.hide();
-        menu.setCurrent(SideMenu.HOME);
+        menu.setCurrent(TopBar.HOME);
         focusDock(firstTile);
     }
 
     @Override
     public void onPageClosed(Page p) {
+        if (p == customisePage) preview(false);
         if (anyPageOpen()) return;
-        menu.setCurrent(SideMenu.HOME);
+        menu.setShown(true);
+        menu.setCurrent(TopBar.HOME);
         home.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         ui.removeCallbacks(hideHome);
         home.setVisibility(View.VISIBLE);
@@ -518,46 +608,70 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
     @Override
     public void onPageExitLeft() {
-        menu.enter();
+        // Left at a page's first column stays put; the bar is reached with Up.
+    }
+
+    @Override
+    public View barTarget() { return menu.currentButton(); }
+
+    @Override
+    public void onAvatar() {
+        for (Page pg : pages) if (pg.open) pg.hide();
+        showWho();
+    }
+
+    /** The person at the top right of the bar. */
+    private void applyPerson() {
+        if (menu == null) return;
+        Prefs.Profile p = Prefs.current(this);
+        int col = p.color != 0 ? p.color : 0xFFE86A8A;
+        menu.setPerson(p.name, blend(col, 0xFFFFFFFF, 0.35f), col);
+    }
+
+    private static int blend(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int g = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
 
     @Override
     public void onMenuSelect(int item) {
-        if (item != SideMenu.HOME && item != SideMenu.SETTINGS) menu.pageOpening();
+        if (item != TopBar.HOME && item != TopBar.SETTINGS) menu.pageOpening();
         Sounds.pop();
         switch (item) {
-            case SideMenu.SEARCH:
-                if (!appsPage.open) openPage(appsPage, SideMenu.SEARCH);
-                menu.setCurrent(SideMenu.SEARCH);
+            case TopBar.SEARCH:
+                if (!appsPage.open) openPage(appsPage, TopBar.SEARCH);
+                menu.setCurrent(TopBar.SEARCH);
                 appsPage.showSearch();
                 break;
-            case SideMenu.HOME:
+            case TopBar.HOME:
                 goHome(true);
                 break;
-            case SideMenu.APPS:
-                openPage(appsPage, SideMenu.APPS);
+            case TopBar.APPS:
+                openPage(appsPage, TopBar.APPS);
                 break;
-            case SideMenu.INPUTS:
-                openPage(inputsPage, SideMenu.INPUTS);
+            case TopBar.INPUTS:
+                openPage(inputsPage, TopBar.INPUTS);
                 break;
-            case SideMenu.ART:
+            case TopBar.ART:
                 openArt(false);
                 break;
-            case SideMenu.WIDGETS:
-                openPage(widgetsPage, SideMenu.WIDGETS);
+            case TopBar.WIDGETS:
+                openPage(widgetsPage, TopBar.WIDGETS);
                 break;
-            case SideMenu.PHONE:
-                openPage(phonePage, SideMenu.PHONE);
+            case TopBar.PHONE:
+                openPage(phonePage, TopBar.PHONE);
                 break;
-            case SideMenu.SETTINGS:
+            case TopBar.SETTINGS:
                 if (Prefs.kidsNow(this)) {
                     PinPad.guard(pinPad, this, "Parent PIN to change settings", () -> {
                         menu.pageOpening();
-                        openPage(customisePage, SideMenu.SETTINGS);
+                        openPage(customisePage, TopBar.SETTINGS);
                     });
                 } else {
                     menu.pageOpening();
-                    openPage(customisePage, SideMenu.SETTINGS);
+                    openPage(customisePage, TopBar.SETTINGS);
                 }
                 break;
         }
@@ -701,7 +815,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (pinPad != null && pinPad.isShowing()) return pinPad.dispatchKeyEvent(e);
         if (TvService.instance == null && TvService.isPanelKey(c)) {
             // Helper switched off: the settings key still opens Customise from Home.
-            if (e.getAction() == KeyEvent.ACTION_UP) onMenuSelect(SideMenu.SETTINGS);
+            if (e.getAction() == KeyEvent.ACTION_UP) onMenuSelect(TopBar.SETTINGS);
             return true;
         }
         if (moving != null) {
@@ -719,6 +833,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             else lastDir = 0;
             View f = getCurrentFocus();
             if (c == KeyEvent.KEYCODE_DPAD_LEFT && f != null && f.getParent() == dock && dock.indexOfChild(f) == 0) {
+                return true;
+            }
+            if (c == KeyEvent.KEYCODE_DPAD_UP && f != null && f.getParent() == dock && widgetCol.getChildCount() == 0) {
                 menu.enter();
                 return true;
             }
@@ -729,8 +846,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             if (f != null && f.getParent() == widgetCol) {
                 int i = widgetCol.indexOfChild(f);
                 if (c == KeyEvent.KEYCODE_DPAD_DOWN && i == widgetCol.getChildCount() - 1) { focusDock(false); return true; }
-                if (c == KeyEvent.KEYCODE_DPAD_UP && i == 0) return true;
-                if (c == KeyEvent.KEYCODE_DPAD_LEFT) { menu.enter(); return true; }
+                if (c == KeyEvent.KEYCODE_DPAD_UP && i == 0) { menu.enter(); return true; }
+                if (c == KeyEvent.KEYCODE_DPAD_LEFT) { focusDock(false); return true; }
                 if (c == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
                 if (c == KeyEvent.KEYCODE_MENU && f instanceof Widget && !options.isShowing()) { widgetOptions((Widget) f); return true; }
             }
@@ -748,6 +865,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (options.isShowing()) { options.hide(true); return; }
         if (who.isShowing()) { who.back(); return; }
         if (profilesPage.open && profilesPage.back()) return;
+        if (customisePage.open && customisePage.back()) return;
         if (menu.isOpen()) { onMenuExit(); return; }
         if (appsPage.open) {
             if (!appsPage.back()) appsPage.hide();
@@ -801,6 +919,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         super.onResume();
         resumed = true;
         if (!safe) {
+            menu.refreshStatus();
             wallpaper.start();
             ui.removeCallbacks(minute);
             minute.run();
@@ -859,8 +978,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         View target = null;
         for (String k : kinds) {
             Widget w = Widgets.create(this, k, this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(w.heightDp()));
-            if (widgetCol.getChildCount() > 0) lp.topMargin = Ui.dp(10);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, w.cardHeight());
+            if (widgetCol.getChildCount() > 0) lp.topMargin = Ui.dp(10.6f);
             widgetCol.addView(w, lp);
             widgets.add(w);
             if (k.equals(keepKind)) target = w;
@@ -869,12 +988,12 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (kinds.size() < Widgets.MAX) {
             TextView add = new TextView(this);
             add.setText(kinds.isEmpty() ? "+  Add widgets" : "+  Add widget");
-            Ui.text(add, 12, 600, Ui.INK_MUTE);
+            Ui.text(add, 10, 600, Ui.INK_MUTE);
             add.setGravity(Gravity.CENTER);
             add.setFocusable(true);
             add.setClickable(true);
             final android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setCornerRadius(Ui.dp(16));
+            bg.setCornerRadius(Ui.dp(15.4f));
             bg.setColor(0x1AFFFFFF);
             bg.setStroke(Ui.dp(1), 0x33FFFFFF, Ui.dp(5), Ui.dp(4));
             add.setBackground(bg);
@@ -883,9 +1002,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 add.setTextColor(has ? 0xFF0B0D12 : Ui.INK_MUTE);
                 add.animate().scaleX(has ? 1.04f : 1f).scaleY(has ? 1.04f : 1f).setDuration(220).setInterpolator(Page.EASE).start();
             });
-            add.setOnClickListener(v -> openPage(widgetsPage, SideMenu.WIDGETS));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(36));
-            if (widgetCol.getChildCount() > 0) lp.topMargin = Ui.dp(10);
+            add.setOnClickListener(v -> openPage(widgetsPage, TopBar.WIDGETS));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(30));
+            if (widgetCol.getChildCount() > 0) lp.topMargin = Ui.dp(10.6f);
             widgetCol.addView(add, lp);
         }
         for (int i = 0; i < widgetCol.getChildCount(); i++) {
@@ -915,6 +1034,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private void onWidgetFocus(View v) {
         glow.clear();
         String t = v instanceof Widget ? Widgets.title(((Widget) v).kind) : "Widgets";
+        focusHint.setText(v instanceof Widget ? "OK for more \u00B7 hold OK for options" : "OK to choose widgets");
         if (!t.contentEquals(focusTitle.getText())) {
             focusTitle.setText(t);
             focusTitle.setAlpha(0f);
@@ -931,7 +1051,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     @Override
     public void openPhonePage() {
         menu.pageOpening();
-        openPage(phonePage, SideMenu.PHONE);
+        openPage(phonePage, TopBar.PHONE);
     }
 
     @Override
@@ -956,7 +1076,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (i >= 0 && i < kinds.size() - 1) items.add(new OptionsMenu.Item("Move down", () -> moveWidget(w.kind, 1)));
         items.add(new OptionsMenu.Item("Change widgets", () -> {
             widgetsPage.focusOn(w.kind);
-            openPage(widgetsPage, SideMenu.WIDGETS);
+            openPage(widgetsPage, TopBar.WIDGETS);
         }));
         items.add(new OptionsMenu.Item("Remove from Home", () -> {
             kinds.remove(w.kind);
@@ -1184,7 +1304,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 restyleClock();
                 break;
             case "dock_size":
-                TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 68 : 84;
+                TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 66 : 82.6f;
                 rebuildDock();
                 break;
             case "dock_names":
@@ -1233,9 +1353,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     @Override
     public void customiseAction(String action) {
         switch (action) {
-            case Prefs.ACTION_WIDGETS: openPage(widgetsPage, SideMenu.WIDGETS); break;
-            case Prefs.ACTION_PROFILES: openPage(profilesPage, SideMenu.SETTINGS); break;
-            case Prefs.ACTION_PHONE: openPage(phonePage, SideMenu.PHONE); break;
+            case Prefs.ACTION_WIDGETS: openPage(widgetsPage, TopBar.WIDGETS); break;
+            case Prefs.ACTION_PROFILES: openPage(profilesPage, TopBar.SETTINGS); break;
+            case Prefs.ACTION_PHONE: openPage(phonePage, TopBar.PHONE); break;
             case CustomisePage.ACTION_TV_SETTINGS: openSettings(); break;
         }
     }
@@ -1252,7 +1372,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
     /** Someone else is watching: their wallpaper, clock, apps and widgets. */
     private void applyProfile() {
-        TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 68 : 84;
+        applyPerson();
+        TILE_DP = Prefs.is(this, Prefs.DOCK_SIZE, "compact") ? 66 : 82.6f;
         applyWallpaperPrefs();
         restyleClock();
         rebuildDock();
@@ -1305,13 +1426,13 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 showWho();
             } else if ("inputs".equals(what) && !Prefs.kidsNow(this)) {
                 menu.pageOpening();
-                openPage(inputsPage, SideMenu.INPUTS);
+                openPage(inputsPage, TopBar.INPUTS);
             } else if ("intro".equals(what)) {
                 maybeIntro(true);
             } else if ("art".equals(what) || "art_night".equals(what)) {
                 openArt("art_night".equals(what));
             } else if ("customise".equals(what)) {
-                onMenuSelect(SideMenu.SETTINGS);
+                onMenuSelect(TopBar.SETTINGS);
             }
         }, 120);
         return true;

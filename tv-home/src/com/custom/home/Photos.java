@@ -76,6 +76,13 @@ final class Photos {
         set = s;
     }
 
+    /** One photo of a set ("auto", a mood or "all"), for a thumbnail. */
+    Photo sample(String s) {
+        String mood = s.equals("auto") ? moodNow() : s;
+        for (Photo p : all) if (s.equals("all") || p.mood.equals(mood)) return p;
+        return all.isEmpty() ? null : all.get(0);
+    }
+
     /** Next photo for this time of day, never the same one twice in a row. */
     Photo next(String avoidId) {
         if (all.isEmpty()) return null;

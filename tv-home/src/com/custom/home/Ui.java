@@ -33,8 +33,8 @@ final class Ui {
     // Spacing: 5% safe area on a 960 x 540 dp screen.
     static final int SAFE_X = 64;
     static final int SAFE_Y = 36;
-    /** Where page content starts, clear of the left menu. */
-    static final int CONTENT_X = 100;
+    /** Left edge of all content: 5 % of the screen width, as in the design mockup. */
+    static final int CONTENT_X = 48;
 
     static void init(Context c) {
         density = c.getResources().getDisplayMetrics().density;

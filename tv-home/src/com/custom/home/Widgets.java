@@ -191,20 +191,20 @@ final class Widgets {
             col.addView(caption);
             LinearLayout top = row(c);
             icon = new Draw(c, (cv, w, ht, p) -> Sky.drawWeather(cv, iconKind, 0, 0, Math.min(w, ht), p));
-            top.addView(icon, lp(Ui.dp(38), Ui.dp(38)));
+            top.addView(icon, lp(Widget.wd(38), Widget.wd(38)));
             temp = text(c, 30, 300, Ui.INK);
-            temp.setPadding(Ui.dp(8), 0, Ui.dp(10), 0);
+            temp.setPadding(Widget.wd(8), 0, Widget.wd(10), 0);
             top.addView(temp);
             LinearLayout side = column(c);
             desc = text(c, 12, 600, Ui.INK);
             range = text(c, 11, 500, Ui.INK_MUTE);
-            range.setPadding(0, Ui.dp(2), 0, 0);
+            range.setPadding(0, Widget.wd(2), 0, 0);
             side.addView(desc);
             side.addView(range);
             top.addView(side, new LinearLayout.LayoutParams(0, -2, 1f));
-            col.addView(top, lpMargin(-1, -2, 0, Ui.dp(4)));
+            col.addView(top, lpMargin(-1, -2, 0, Widget.wd(4)));
             days = row(c);
-            col.addView(days, lpMargin(-1, -2, 0, Ui.dp(6)));
+            col.addView(days, lpMargin(-1, -2, 0, Widget.wd(6)));
             content.addView(col, new FrameLayout.LayoutParams(-1, -1));
         }
 
@@ -262,8 +262,8 @@ final class Widgets {
                 TextView hi = text(c, 10, 600, Ui.INK_SOFT);
                 hi.setText(Weather.deg(n.max[i]));
                 d.addView(name);
-                d.addView(ic, lpMargin(Ui.dp(14), Ui.dp(14), Ui.dp(5), 0));
-                d.addView(hi, lpMargin(-2, -2, Ui.dp(4), 0));
+                d.addView(ic, lpMargin(Widget.wd(14), Widget.wd(14), Widget.wd(5), 0));
+                d.addView(hi, lpMargin(-2, -2, Widget.wd(4), 0));
                 days.addView(d, new LinearLayout.LayoutParams(0, -2, 1f));
             }
         }
@@ -287,7 +287,7 @@ final class Widgets {
             np = new NowPlaying(c, this);
             LinearLayout r = row(c);
             art = new Draw(c, (cv, w, ht, p) -> {
-                float rad = Ui.dp(12);
+                float rad = Widget.wd(12);
                 if (np.art != null) {
                     android.graphics.BitmapShader s = new android.graphics.BitmapShader(np.art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
                     android.graphics.Matrix m = new android.graphics.Matrix();
@@ -309,13 +309,13 @@ final class Widgets {
                     cv.drawRect(cx + w * 0.07f, ht * 0.28f, cx + w * 0.24f, ht * 0.34f, p);
                 }
             });
-            r.addView(art, lp(Ui.dp(56), Ui.dp(56)));
+            r.addView(art, lp(Widget.wd(56), Widget.wd(56)));
             LinearLayout col = column(c);
             app = text(c, 10, 500, Ui.INK_FAINT);
             title = text(c, 14, 600, Ui.INK);
             artist = text(c, 12, 500, Ui.INK_MUTE);
-            title.setPadding(0, Ui.dp(3), 0, 0);
-            artist.setPadding(0, Ui.dp(1), 0, 0);
+            title.setPadding(0, Widget.wd(3), 0, 0);
+            artist.setPadding(0, Widget.wd(1), 0, 0);
             col.addView(app);
             col.addView(title);
             col.addView(artist);
@@ -327,8 +327,8 @@ final class Widgets {
                 float f = Math.max(0f, Math.min(1f, np.positionNow() / (float) np.duration));
                 cv.drawRoundRect(0, 0, w * f, ht, ht / 2f, ht / 2f, p);
             });
-            col.addView(progress, lpMargin(-1, Ui.dp(3), 0, Ui.dp(6)));
-            r.addView(col, lpMargin(0, -2, Ui.dp(12), 0));
+            col.addView(progress, lpMargin(-1, Widget.wd(3), 0, Widget.wd(6)));
+            r.addView(col, lpMargin(0, -2, Widget.wd(12), 0));
             ((LinearLayout.LayoutParams) col.getLayoutParams()).weight = 1f;
             content.addView(r, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -400,34 +400,34 @@ final class Widgets {
                 for (int i = 0; i < 12; i++) {
                     double a = Math.PI * 2 * i / 12;
                     float len = i % 3 == 0 ? rad * 0.16f : rad * 0.07f;
-                    p.setStrokeWidth(i % 3 == 0 ? Ui.dp(1.6f) : Ui.dp(1));
-                    cv.drawLine(cx + (float) Math.sin(a) * (rad - Ui.dp(4)), cy - (float) Math.cos(a) * (rad - Ui.dp(4)),
-                            cx + (float) Math.sin(a) * (rad - Ui.dp(4) - len), cy - (float) Math.cos(a) * (rad - Ui.dp(4) - len), p);
+                    p.setStrokeWidth(i % 3 == 0 ? Widget.wd(1.6f) : Widget.wd(1));
+                    cv.drawLine(cx + (float) Math.sin(a) * (rad - Widget.wd(4)), cy - (float) Math.cos(a) * (rad - Widget.wd(4)),
+                            cx + (float) Math.sin(a) * (rad - Widget.wd(4) - len), cy - (float) Math.cos(a) * (rad - Widget.wd(4) - len), p);
                 }
                 p.setStrokeCap(Paint.Cap.ROUND);
                 double m = now.get(Calendar.MINUTE);
                 double hr = now.get(Calendar.HOUR) + m / 60.0;
                 p.setColor(0xFFFFFFFF);
-                p.setStrokeWidth(Ui.dp(2.6f));
+                p.setStrokeWidth(Widget.wd(2.6f));
                 double ah = Math.PI * 2 * hr / 12;
                 cv.drawLine(cx, cy, cx + (float) Math.sin(ah) * rad * 0.5f, cy - (float) Math.cos(ah) * rad * 0.5f, p);
-                p.setStrokeWidth(Ui.dp(1.8f));
+                p.setStrokeWidth(Widget.wd(1.8f));
                 double am = Math.PI * 2 * m / 60;
                 cv.drawLine(cx, cy, cx + (float) Math.sin(am) * rad * 0.74f, cy - (float) Math.cos(am) * rad * 0.74f, p);
                 p.setColor(0xFFFFB86B);
-                cv.drawCircle(cx, cy, Ui.dp(2.4f), p);
+                cv.drawCircle(cx, cy, Widget.wd(2.4f), p);
             });
-            r.addView(face, lp(Ui.dp(60), Ui.dp(60)));
+            r.addView(face, lp(Widget.wd(60), Widget.wd(60)));
             LinearLayout col = column(c);
             words = text(c, 14, 600, Ui.INK);
             words.setSingleLine(false);
             words.setMaxLines(2);
-            words.setLineSpacing(Ui.dp(2), 1f);
+            words.setLineSpacing(Widget.wd(2), 1f);
             sub = text(c, 11, 500, Ui.INK_MUTE);
-            sub.setPadding(0, Ui.dp(4), 0, 0);
+            sub.setPadding(0, Widget.wd(4), 0, 0);
             col.addView(words);
             col.addView(sub);
-            r.addView(col, lpMargin(-1, -2, Ui.dp(14), 0));
+            r.addView(col, lpMargin(-1, -2, Widget.wd(14), 0));
             content.addView(r, new FrameLayout.LayoutParams(-1, -1));
         }
 
@@ -462,8 +462,8 @@ final class Widgets {
             body = text(c, 14, 500, Ui.INK);
             body.setSingleLine(false);
             body.setMaxLines(3);
-            body.setLineSpacing(Ui.dp(1.5f), 1f);
-            body.setPadding(0, Ui.dp(4), 0, 0);
+            body.setLineSpacing(Widget.wd(1.5f), 1f);
+            body.setPadding(0, Widget.wd(4), 0, 0);
             col.addView(caption);
             col.addView(body);
             content.addView(col, new FrameLayout.LayoutParams(-1, -1));
@@ -530,7 +530,7 @@ final class Widgets {
             super(c, "photos", h);
             FrameLayout frame = new FrameLayout(c);
             frame.setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dp(20)); }
+                @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Widget.wd(20)); }
             });
             frame.setClipToOutline(true);
             a = new ImageView(c);
@@ -542,7 +542,7 @@ final class Widgets {
             frame.addView(b, new FrameLayout.LayoutParams(-1, -1));
             scrim = new View(c);
             scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0x99000000, 0}));
-            frame.addView(scrim, new FrameLayout.LayoutParams(-1, Ui.dp(40), Gravity.BOTTOM));
+            frame.addView(scrim, new FrameLayout.LayoutParams(-1, Widget.wd(40), Gravity.BOTTOM));
             addView(frame, 1, new FrameLayout.LayoutParams(-1, -1));
             caption = text(c, 10, 600, Ui.INK_SOFT);
             content.addView(caption, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
@@ -595,7 +595,7 @@ final class Widgets {
             final File f = all[index++ % all.length];
             final int tw = Math.max(1, getWidth()), th = Math.max(1, getHeight());
             Store.BG.execute(() -> {
-                Bitmap bm = decode(f, Math.max(tw, Ui.dp(WIDTH_DP)), Math.max(th, Ui.dp(84)));
+                Bitmap bm = decode(f, Math.max(tw, Widget.wd(WIDTH_DP)), Math.max(th, Widget.wd(84)));
                 post(() -> {
                     loading = false;
                     if (bm != null) swap(bm);
@@ -651,10 +651,10 @@ final class Widgets {
             LinearLayout col = column(c);
             label = text(c, 13, 600, Ui.INK);
             date = text(c, 11, 500, Ui.INK_MUTE);
-            date.setPadding(0, Ui.dp(2), 0, 0);
+            date.setPadding(0, Widget.wd(2), 0, 0);
             col.addView(label);
             col.addView(date);
-            r.addView(col, lpMargin(-1, -2, Ui.dp(12), 0));
+            r.addView(col, lpMargin(-1, -2, Widget.wd(12), 0));
             content.addView(r, new FrameLayout.LayoutParams(-1, -1));
         }
 
@@ -706,18 +706,18 @@ final class Widgets {
         SunMoonW(Context c, Widget.Host h) {
             super(c, "sunmoon", h, 30 * 60_000);
             LinearLayout r = row(c);
-            moon = new Draw(c, (cv, w, ht, p) -> Sky.drawMoon(cv, w / 2f, ht / 2f, Math.min(w, ht) / 2f - Ui.dp(2), age, p));
-            r.addView(moon, lp(Ui.dp(44), Ui.dp(44)));
+            moon = new Draw(c, (cv, w, ht, p) -> Sky.drawMoon(cv, w / 2f, ht / 2f, Math.min(w, ht) / 2f - Widget.wd(2), age, p));
+            r.addView(moon, lp(Widget.wd(44), Widget.wd(44)));
             LinearLayout col = column(c);
             caption = text(c, 11, 500, Ui.INK_MUTE);
             phase = text(c, 13, 600, Ui.INK);
             times = text(c, 11, 500, Ui.INK_SOFT);
-            phase.setPadding(0, Ui.dp(3), 0, 0);
-            times.setPadding(0, Ui.dp(3), 0, 0);
+            phase.setPadding(0, Widget.wd(3), 0, 0);
+            times.setPadding(0, Widget.wd(3), 0, 0);
             col.addView(caption);
             col.addView(phase);
             col.addView(times);
-            r.addView(col, lpMargin(-1, -2, Ui.dp(12), 0));
+            r.addView(col, lpMargin(-1, -2, Widget.wd(12), 0));
             content.addView(r, new FrameLayout.LayoutParams(-1, -1));
         }
 
@@ -751,18 +751,18 @@ final class Widgets {
             dot = new View(c);
             dotBg.setShape(GradientDrawable.OVAL);
             dot.setBackground(dotBg);
-            r.addView(dot, lp(Ui.dp(10), Ui.dp(10)));
+            r.addView(dot, lp(Widget.wd(10), Widget.wd(10)));
             big = text(c, 30, 300, Ui.INK);
-            big.setPadding(Ui.dp(8), 0, Ui.dp(10), 0);
+            big.setPadding(Widget.wd(8), 0, Widget.wd(10), 0);
             r.addView(big);
             LinearLayout side = column(c);
             word = text(c, 13, 600, Ui.INK);
             detail = text(c, 11, 500, Ui.INK_MUTE);
-            detail.setPadding(0, Ui.dp(2), 0, 0);
+            detail.setPadding(0, Widget.wd(2), 0, 0);
             side.addView(word);
             side.addView(detail);
             r.addView(side);
-            col.addView(r, lpMargin(-1, -2, 0, Ui.dp(4)));
+            col.addView(r, lpMargin(-1, -2, 0, Widget.wd(4)));
             content.addView(col, new FrameLayout.LayoutParams(-1, -1));
         }
 
@@ -804,7 +804,7 @@ final class Widgets {
                 city[i] = text(c, 11, 500, Ui.INK_MUTE);
                 time[i] = text(c, 22, 300, Ui.INK);
                 diff[i] = text(c, 10, 500, Ui.INK_FAINT);
-                time[i].setPadding(0, Ui.dp(3), 0, Ui.dp(2));
+                time[i].setPadding(0, Widget.wd(3), 0, Widget.wd(2));
                 col.addView(city[i]);
                 col.addView(time[i]);
                 col.addView(diff[i]);
@@ -873,12 +873,12 @@ final class Widgets {
                     TextView l = text(c, 10, 500, Ui.INK_FAINT);
                     l.setText(labels[i]);
                     values[i] = text(c, 13, 600, Ui.INK);
-                    values[i].setPadding(0, Ui.dp(1), 0, 0);
+                    values[i].setPadding(0, Widget.wd(1), 0, 0);
                     cell.addView(l);
                     cell.addView(values[i]);
                     r.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
                 }
-                col.addView(r, lpMargin(-1, -2, 0, rr == 0 ? 0 : Ui.dp(8)));
+                col.addView(r, lpMargin(-1, -2, 0, rr == 0 ? 0 : Widget.wd(8)));
             }
             content.addView(col, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
         }
@@ -986,9 +986,9 @@ final class Widgets {
             quote = text(c, 13, 500, Ui.INK);
             quote.setSingleLine(false);
             quote.setMaxLines(3);
-            quote.setLineSpacing(Ui.dp(1.5f), 1f);
+            quote.setLineSpacing(Widget.wd(1.5f), 1f);
             who = text(c, 11, 500, Ui.INK_MUTE);
-            who.setPadding(0, Ui.dp(4), 0, 0);
+            who.setPadding(0, Widget.wd(4), 0, 0);
             col.addView(quote);
             col.addView(who);
             content.addView(col, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
@@ -1015,7 +1015,7 @@ final class Widgets {
             TextView caption = text(c, 11, 500, Ui.INK_MUTE);
             caption.setText("Screen time today");
             big = text(c, 24, 300, Ui.INK);
-            big.setPadding(0, Ui.dp(2), 0, Ui.dp(2));
+            big.setPadding(0, Widget.wd(2), 0, Widget.wd(2));
             top = text(c, 11, 500, Ui.INK_SOFT);
             col.addView(caption);
             col.addView(big);

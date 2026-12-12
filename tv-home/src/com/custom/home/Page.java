@@ -23,6 +23,8 @@ abstract class Page extends FrameLayout {
         void showOptions(Apps.App a, View from);
         void onPageClosed(Page p);
         void onPageExitLeft();
+        /** The top bar's button for this page, where Up from the page's top row goes. */
+        View barTarget();
     }
 
     /** Smooth "ease out" curve used by every transition. */
@@ -45,7 +47,7 @@ abstract class Page extends FrameLayout {
         addView(glassBg, new LayoutParams(-1, -1));
         content = new NoOverlap(c);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(Ui.dp(Ui.CONTENT_X), Ui.dp(34), Ui.dp(40), 0);
+        content.setPadding(Ui.dp(Ui.CONTENT_X), Ui.dp(88), Ui.dp(48), 0);   // below the top bar
         header = new NoOverlap(c);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -65,14 +67,18 @@ abstract class Page extends FrameLayout {
     abstract void build();
 
     /**
-     * Arrow keys look for the next item inside the page first. Without this, the side menu's
-     * rows (wider than the slim menu looks) can win the search and steal focus.
+     * Arrow keys look for the next item inside the page first, so nothing outside the page can
+     * steal focus; Up from the top row goes to the page's button in the top bar.
      */
     @Override
     public View focusSearch(View focused, int direction) {
         if (open && focused != null) {
             View v = android.view.FocusFinder.getInstance().findNextFocus(this, focused, direction);
             if (v != null) return v;
+            if (direction == FOCUS_UP) {
+                View bar = host.barTarget();
+                if (bar != null) return bar;
+            }
         }
         return super.focusSearch(focused, direction);
     }

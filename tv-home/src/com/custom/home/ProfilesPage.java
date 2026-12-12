@@ -262,6 +262,7 @@ final class ProfilesPage extends Page {
                     default: return false;
                 }
                 if (target >= 0 && target < cards.size()) cards.get(target).requestFocus();
+                else if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) return false;   // on to the top bar
                 return true;
             });
             row.addView(cellBox, new LinearLayout.LayoutParams(Ui.dp(112), -2));
