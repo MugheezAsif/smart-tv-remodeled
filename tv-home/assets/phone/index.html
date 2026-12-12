@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Send to TV</title>
+<style>
+  :root { --bg:#0b0d12; --card:#151821; --line:#232836; --ink:#f4f5f8; --mute:#9aa1b2; --accent:#8ab4ff; --ok:#4ade80; --bad:#f87171; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif; padding:env(safe-area-inset-top) 0 40px; }
+  header { padding:28px 20px 8px; }
+  header h1 { font-size:26px; font-weight:650; letter-spacing:-0.02em; margin:0; }
+  header p { color:var(--mute); margin:4px 0 0; font-size:14px; }
+  nav { display:flex; gap:8px; padding:14px 20px; overflow-x:auto; position:sticky; top:0; background:linear-gradient(var(--bg) 75%, transparent); z-index:2; }
+  nav button { flex:none; border:1px solid var(--line); background:transparent; color:var(--mute); border-radius:999px; padding:8px 14px; font:inherit; font-size:14px; }
+  nav button.on { background:var(--ink); color:#0b0d12; border-color:var(--ink); font-weight:600; }
+  section { display:none; margin:6px 16px; background:var(--card); border:1px solid var(--line); border-radius:20px; padding:18px; }
+  section.on { display:block; animation:rise .35s cubic-bezier(.2,0,0,1); }
+  @keyframes rise { from { opacity:0; transform:translateY(8px); } }
+  h2 { font-size:18px; margin:0 0 4px; font-weight:620; }
+  .hint { color:var(--mute); font-size:14px; margin:0 0 14px; }
+  label { display:block; font-size:13px; color:var(--mute); margin:12px 0 6px; }
+  input, textarea, select { width:100%; background:#0f1218; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:12px; font:inherit; outline:none; }
+  input:focus, textarea:focus, select:focus { border-color:var(--accent); }
+  textarea { min-height:110px; resize:vertical; }
+  .btn { display:block; width:100%; margin-top:14px; border:0; border-radius:14px; padding:14px; font:inherit; font-weight:600; background:var(--ink); color:#0b0d12; }
+  .btn.quiet { background:transparent; color:var(--mute); border:1px solid var(--line); font-weight:500; }
+  .btn:disabled { opacity:.5; }
+  .count { text-align:right; font-size:12px; color:var(--mute); margin-top:4px; }
+  .status { min-height:22px; font-size:14px; margin-top:10px; color:var(--mute); }
+  .status.ok { color:var(--ok); } .status.bad { color:var(--bad); }
+  .drop { border:1.5px dashed var(--line); border-radius:16px; padding:28px 16px; text-align:center; color:var(--mute); }
+  .drop b { color:var(--ink); display:block; font-size:16px; margin-bottom:2px; }
+  .bar { height:6px; background:#0f1218; border-radius:6px; overflow:hidden; margin-top:12px; display:none; }
+  .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+  .list { margin-top:10px; }
+  .item { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid var(--line); border-radius:12px; margin-top:8px; background:#0f1218; }
+  .item small { color:var(--mute); display:block; }
+  .item button { flex:none; border:0; background:var(--ink); color:#0b0d12; border-radius:10px; padding:8px 12px; font:inherit; font-size:14px; font-weight:600; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .note { padding:10px 12px; border-left:3px solid var(--accent); background:#0f1218; border-radius:8px; margin-top:8px; font-size:14px; }
+  .note small { color:var(--mute); display:block; margin-top:2px; }
+  footer { color:var(--mute); font-size:12px; text-align:center; padding:22px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Send to TV</h1>
+  <p id="sub">Connected over your home Wi‑Fi</p>
+</header>
+<nav>
+  <button data-tab="note" class="on">Note</button>
+  <button data-tab="photos">Photos</button>
+  <button data-tab="city">Weather city</button>
+  <button data-tab="countdown">Countdown</button>
+  <button data-tab="clocks">World clocks</button>
+</nav>
+
+<section id="note" class="on">
+  <h2>Leave a note</h2>
+  <p class="hint">It appears on the TV right away, in the Family note widget.</p>
+  <textarea id="noteText" maxlength="280" placeholder="Dinner at 8!"></textarea>
+  <div class="count"><span id="noteCount">0</span> / 280</div>
+  <label for="noteFrom">From (optional)</label>
+  <input id="noteFrom" maxlength="30" placeholder="Your name" autocomplete="given-name">
+  <button class="btn" id="noteSend">Send note</button>
+  <div class="status" id="noteStatus"></div>
+  <div class="list" id="notes"></div>
+  <button class="btn quiet" id="notesClear" style="display:none">Clear all notes</button>
+</section>
+
+<section id="photos">
+  <h2>Photos for the TV</h2>
+  <p class="hint">For the Photo frame widget. They're resized on this phone before sending, and stay on the TV only.</p>
+  <label class="drop" for="pick"><b>Choose photos</b>From your camera roll</label>
+  <input id="pick" type="file" accept="image/*" multiple hidden>
+  <div class="bar" id="bar"><i></i></div>
+  <div class="status" id="photoStatus"></div>
+  <p class="hint" id="photoCount" style="margin-top:12px"></p>
+  <button class="btn quiet" id="photosClear">Remove all photos from the TV</button>
+</section>
+
+<section id="city">
+  <h2>Weather city</h2>
+  <p class="hint" id="cityNow"></p>
+  <div class="row"><input id="cityQ" placeholder="Search for a city" autocomplete="off" enterkeyhint="search"></div>
+  <button class="btn" id="citySearch">Search</button>
+  <div class="status" id="cityStatus"></div>
+  <div class="list" id="cityList"></div>
+</section>
+
+<section id="countdown">
+  <h2>Countdown</h2>
+  <p class="hint">Shows the days left on the Countdown widget.</p>
+  <label for="cdLabel">What's it for?</label>
+  <input id="cdLabel" maxlength="40" placeholder="Holiday">
+  <label for="cdDate">Date</label>
+  <input id="cdDate" type="date">
+  <button class="btn" id="cdSave">Save countdown</button>
+  <div class="status" id="cdStatus"></div>
+</section>
+
+<section id="clocks">
+  <h2>World clocks</h2>
+  <p class="hint">Two cities for the World clocks widget.</p>
+  <label for="wcA">First city</label><select id="wcA"></select>
+  <label for="wcB">Second city</label><select id="wcB"></select>
+  <button class="btn" id="wcSave">Save clocks</button>
+  <div class="status" id="wcStatus"></div>
+</section>
+
+<footer>Only works on your home Wi‑Fi. Nothing leaves your network.</footer>
+
+<script>
+const K = new URLSearchParams(location.search).get('k') || '';
+const $ = id => document.getElementById(id);
+const api = (path, opts = {}) => fetch(path + (path.includes('?') ? '&' : '?') + 'k=' + encodeURIComponent(K), opts)
+  .then(r => r.json()).catch(() => ({ ok: false, error: "Can't reach the TV. Is it on and on the same Wi‑Fi?" }));
+const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const say = (id, text, kind) => { const s = $(id); s.textContent = text; s.className = 'status' + (kind ? ' ' + kind : ''); };
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.tab));
+});
+
+const ZONES = [
+  ['London', 'Europe/London'], ['New York', 'America/New_York'], ['Dubai', 'Asia/Dubai'], ['Karachi', 'Asia/Karachi'],
+  ['Riyadh', 'Asia/Riyadh'], ['Istanbul', 'Europe/Istanbul'], ['Paris', 'Europe/Paris'], ['Berlin', 'Europe/Berlin'],
+  ['Madrid', 'Europe/Madrid'], ['Rome', 'Europe/Rome'], ['Amsterdam', 'Europe/Amsterdam'], ['Moscow', 'Europe/Moscow'],
+  ['Cairo', 'Africa/Cairo'], ['Lagos', 'Africa/Lagos'], ['Nairobi', 'Africa/Nairobi'], ['Johannesburg', 'Africa/Johannesburg'],
+  ['Delhi', 'Asia/Kolkata'], ['Dhaka', 'Asia/Dhaka'], ['Kabul', 'Asia/Kabul'], ['Tehran', 'Asia/Tehran'],
+  ['Doha', 'Asia/Qatar'], ['Kuwait', 'Asia/Kuwait'], ['Bangkok', 'Asia/Bangkok'], ['Singapore', 'Asia/Singapore'],
+  ['Kuala Lumpur', 'Asia/Kuala_Lumpur'], ['Jakarta', 'Asia/Jakarta'], ['Hong Kong', 'Asia/Hong_Kong'], ['Shanghai', 'Asia/Shanghai'],
+  ['Seoul', 'Asia/Seoul'], ['Tokyo', 'Asia/Tokyo'], ['Sydney', 'Australia/Sydney'], ['Auckland', 'Pacific/Auckland'],
+  ['Toronto', 'America/Toronto'], ['Chicago', 'America/Chicago'], ['Denver', 'America/Denver'], ['Los Angeles', 'America/Los_Angeles'],
+  ['Mexico City', 'America/Mexico_City'], ['São Paulo', 'America/Sao_Paulo'], ['Buenos Aires', 'America/Argentina/Buenos_Aires'], ['Honolulu', 'Pacific/Honolulu'],
+];
+for (const sel of [$('wcA'), $('wcB')]) for (const [n, z] of ZONES) sel.add(new Option(n, z));
+
+function ago(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+  const h = Math.round(m / 60); if (h < 24) return h + ' h ago';
+  return Math.round(h / 24) + ' d ago';
+}
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function load() {
+  const s = await api('/api/state');
+  if (!s.ok) { $('sub').textContent = s.error || 'This link has expired. Scan the code on the TV again.'; return; }
+  $('cityNow').textContent = 'Now showing: ' + s.city + (s.cityChosen ? '' : ' (from the TV’s time zone)');
+  $('photoCount').textContent = s.photos === 1 ? '1 photo on the TV' : s.photos + ' photos on the TV';
+  if (s.countdown) { $('cdLabel').value = s.countdown.label; $('cdDate').value = s.countdown.date; }
+  if (s.clocks) { $('wcA').value = s.clocks[0]; $('wcB').value = s.clocks[1]; }
+  $('notes').innerHTML = s.notes.slice(0, 3).map(n => `<div class="note">${esc(n.text)}<small>${n.from ? esc(n.from) + ' · ' : ''}${ago(n.at)}</small></div>`).join('');
+  $('notesClear').style.display = s.notes.length ? 'block' : 'none';
+  $('noteFrom').value = $('noteFrom').value || localStorage.getItem('from') || '';
+}
+
+$('noteText').oninput = e => $('noteCount').textContent = e.target.value.length;
+$('noteSend').onclick = async () => {
+  const text = $('noteText').value.trim(); if (!text) { say('noteStatus', 'Write something first', 'bad'); return; }
+  localStorage.setItem('from', $('noteFrom').value.trim());
+  $('noteSend').disabled = true;
+  const r = await post('/api/note', { text, from: $('noteFrom').value });
+  $('noteSend').disabled = false;
+  if (r.ok) { $('noteText').value = ''; $('noteCount').textContent = 0; say('noteStatus', 'Sent to the TV', 'ok'); load(); }
+  else say('noteStatus', r.error, 'bad');
+};
+$('notesClear').onclick = async () => { await post('/api/notes/clear', {}); load(); };
+
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(), 'image/jpeg', 0.9);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(); };
+    img.src = url;
+  });
+}
+$('pick').onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  const bar = $('bar'); bar.style.display = 'block'; let done = 0, failed = 0;
+  for (const f of files) {
+    say('photoStatus', `Sending ${done + failed + 1} of ${files.length}…`);
+    try {
+      const blob = await shrink(f);
+      const r = await api('/api/photo', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+      r.ok ? done++ : failed++;
+    } catch { failed++; }
+    bar.firstElementChild.style.width = ((done + failed) / files.length * 100) + '%';
+  }
+  say('photoStatus', failed ? `${done} sent, ${failed} couldn't be read` : `${done} sent to the TV`, failed ? 'bad' : 'ok');
+  setTimeout(() => { bar.style.display = 'none'; bar.firstElementChild.style.width = 0; }, 1200);
+  e.target.value = ''; load();
+};
+$('photosClear').onclick = async () => { if (confirm('Remove all photos you sent to the TV?')) { await post('/api/photos/clear', {}); say('photoStatus', 'Removed', 'ok'); load(); } };
+
+async function searchCity() {
+  const q = $('cityQ').value.trim(); if (!q) return;
+  say('cityStatus', 'Searching…'); $('cityList').innerHTML = '';
+  const r = await api('/api/city?q=' + encodeURIComponent(q));
+  if (!r.ok) { say('cityStatus', r.error || "Search didn't work. Is the TV online?", 'bad'); return; }
+  if (!r.results.length) { say('cityStatus', 'No places found', 'bad'); return; }
+  say('cityStatus', '');
+  $('cityList').innerHTML = '';
+  r.results.forEach(c => {
+    const d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = `<div>${esc(c.name)}<small>${esc(c.detail)}</small></div><button>Use</button>`;
+    d.querySelector('button').onclick = async () => {
+      const s = await post('/api/city', c);
+      if (s.ok) { say('cityStatus', 'Weather now shows ' + c.name, 'ok'); $('cityList').innerHTML = ''; load(); }
+      else say('cityStatus', s.error, 'bad');
+    };
+    $('cityList').appendChild(d);
+  });
+}
+$('citySearch').onclick = searchCity;
+$('cityQ').onkeydown = e => { if (e.key === 'Enter') searchCity(); };
+
+$('cdSave').onclick = async () => {
+  const r = await post('/api/countdown', { label: $('cdLabel').value.trim() || 'Countdown', date: $('cdDate').value });
+  say('cdStatus', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad');
+};
+$('wcSave').onclick = async () => {
+  const r = await post('/api/clocks', { a: $('wcA').value, b: $('wcB').value });
+  say('wcStatus', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad');
+};
+load();
+</script>
+</body>
+</html>

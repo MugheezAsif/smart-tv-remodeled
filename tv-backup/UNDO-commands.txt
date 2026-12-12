@@ -1,0 +1,25 @@
+pm enable com.google.android.apps.tv.launcherx
+pm enable com.google.android.tungsten.setupwraith
+pm enable com.google.android.katniss
+pm enable com.google.android.apps.tv.dreamx
+pm enable com.google.android.feedback
+pm enable com.google.android.play.games
+pm enable com.google.android.syncadapters.calendar
+pm enable android.autoinstalls.config.google.gtvpai
+pm enable com.tcl.esticker
+pm enable com.tcl.exhibit
+pm enable com.tcl.hotelmenu
+pm enable com.tcl.messagebox
+pm enable com.tcl.ocean.instructions
+pm enable com.tcl.repairguide
+pm enable com.tcl.smartalexa
+pm enable com.tcl.waterfall.overseas
+pm enable com.tcl.channelplus
+pm enable com.tcl.logkit
+pm enable com.tcl.usercenter
+
+# Phase 4: Home helper (accessibility service for quick panel key, eye comfort, kids limits, sleep timer)
+adb shell settings put secure enabled_accessibility_services null
+adb shell settings put secure accessibility_enabled 0
+# Phase 4: sleep-timer screen-off permission (device admin, force-lock only)
+adb shell dpm remove-active-admin --user 0 com.custom.home/.Admin

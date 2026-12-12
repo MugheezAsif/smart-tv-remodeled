@@ -1,0 +1,82 @@
+package com.custom.home;
+
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
+
+/**
+ * Soft interface sounds, made on the TV from a few sine waves (no sound files): a quiet tick when
+ * the selection moves and a gentle two-note "pop" when something opens. Off unless chosen.
+ */
+final class Sounds {
+    private Sounds() {}
+
+    static boolean on;
+    private static AudioTrack tick, pop;
+    private static long lastTick;
+
+    static void set(boolean enabled) {
+        on = enabled;
+        if (!on) release();
+    }
+
+    static void tick() {
+        if (!on) return;
+        long now = System.currentTimeMillis();
+        if (now - lastTick < 45) return;   // holding a key: don't machine-gun
+        lastTick = now;
+        if (tick == null) tick = make(new float[]{2400f}, 0.022f, 0.10f);
+        play(tick);
+    }
+
+    static void pop() {
+        if (!on) return;
+        if (pop == null) pop = make(new float[]{880f, 1320f}, 0.09f, 0.14f);
+        play(pop);
+    }
+
+    private static void play(AudioTrack t) {
+        if (t == null) return;
+        try {
+            t.stop();
+            t.reloadStaticData();
+            t.play();
+        } catch (Throwable ignored) { }
+    }
+
+    /** Notes played one after another, each fading out quickly. */
+    private static AudioTrack make(float[] notes, float seconds, float level) {
+        try {
+            int rate = 48000;
+            int per = (int) (rate * seconds / notes.length);
+            short[] pcm = new short[per * notes.length];
+            for (int n = 0; n < notes.length; n++) {
+                for (int i = 0; i < per; i++) {
+                    double t = i / (double) rate;
+                    double env = Math.exp(-t * 90.0 / Math.max(1, notes.length)) * Math.min(1.0, i / 48.0);
+                    pcm[n * per + i] = (short) (Math.sin(2 * Math.PI * notes[n] * t) * env * level * Short.MAX_VALUE);
+                }
+            }
+            AudioTrack t = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(pcm.length * 2)
+                    .build();
+            t.write(pcm, 0, pcm.length);
+            return t;
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    static void release() {
+        if (tick != null) tick.release();
+        if (pop != null) pop.release();
+        tick = null;
+        pop = null;
+    }
+}

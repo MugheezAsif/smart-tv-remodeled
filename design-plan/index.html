@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TV home redesign plan</title>
+<meta name="claude:search" content="A design plan for a custom, premium smart TV home screen, with mockups of the home screen with widgets, customisation mode, widget gallery, inputs page, quick panel, profiles, phone photo upload and an art-mode screensaver. It covers flagship TV features and which are possible, a robustness and testing plan, a performance budget and phased build steps. Dark, cinematic look with frosted glass over landscape photography, similar to tvOS, webOS or Samsung Art Mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--panel:#141821;--line:#232937;--ink:#eef0f4;--mute:#a3abba;--ice:#9fd4ff;--glow:#ff9d7a;--ok:#8fe3c0;--part:#f3d38a;--no:#ff8f8f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--ice)}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05;font-weight:300;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.15;font-weight:400;letter-spacing:-.01em;margin:0 0 12px}
+h3{font-size:18px;font-weight:500;margin:0 0 6px}
+p{margin:0 0 12px;max-width:72ch;color:#d4d8e0}
+.lead{font-size:18px;color:var(--ink)}
+.mute{color:var(--mute);font-size:14px}
+.cap{color:var(--mute);font-size:14px;margin:12px 0 0}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;font-size:14px;padding:14px max(5vw,16px);border-block:1px solid var(--line)}
+nav.scroll a{flex:none;color:var(--mute);text-decoration:none}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--ink)}
+section{border-bottom:1px solid var(--line)}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card p{font-size:15px;margin:0}
+ul{margin:0;padding-left:20px}li{margin:4px 0}
+.two{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+
+/* ---------- TV frame ---------- */
+.tv{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#0a0c14;box-shadow:0 30px 80px -20px #000,0 0 0 1px #2a3040;container-type:inline-size;color:#fff;line-height:1.3}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.kb{transform:scale(1.06);transform-origin:60% 40%;animation:kb 40s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.14) translate(-1.5%,1%)}}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,#000b 0%,#0004 40%,#0000 62%),linear-gradient(0deg,#000c 0%,#0000 46%)}
+.glass{background:rgba(255,255,255,.12);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.dark{background:rgba(10,12,20,.55)}
+.top{position:absolute;top:3.6cqw;left:5cqw;right:5cqw;display:flex;align-items:center;justify-content:space-between}
+.pills{display:flex;gap:.4cqw;padding:.4cqw;border-radius:99px}
+.pills span{font-size:1.15cqw;padding:.55cqw 1.5cqw;border-radius:99px;color:#fffc}
+.pills span.on{background:#fff;color:#111;font-weight:500}
+.status{display:flex;gap:1cqw;align-items:center;font-size:1.15cqw;color:#fffd}
+.chip{border-radius:99px;padding:.45cqw 1.1cqw}
+.avatar{width:2.6cqw;height:2.6cqw;border-radius:50%;display:grid;place-items:center;font-size:1.1cqw;font-weight:600;background:linear-gradient(135deg,#ffb38a,#e86a8a);color:#1b1020}
+.clock{position:absolute;left:5cqw;top:10.5cqw}
+.clock b{display:block;font-weight:200;font-size:9.6cqw;line-height:.95;letter-spacing:-.04em}
+.clock i{font-style:normal;display:block;font-size:1.35cqw;color:#fffc;margin-top:.9cqw}
+.focusname{position:absolute;left:5cqw;bottom:20.5cqw;font-size:1.55cqw;font-weight:500}
+.focusname small{display:block;font-weight:400;font-size:1.05cqw;color:#fffa}
+.dock{position:absolute;left:5cqw;right:5cqw;bottom:3.4cqw}
+.dock .lbl{font-size:1.05cqw;color:#fffb;margin:0 0 2.2cqw .2cqw}
+.tiles{display:flex;gap:1.5cqw;align-items:flex-end}
+.tile{position:relative;width:8.6cqw;aspect-ratio:1;border-radius:1.9cqw;display:grid;place-items:center;font-weight:700;font-size:1.05cqw;overflow:hidden;flex:none;letter-spacing:-.01em}
+.tile.f{transform:translateY(-1cqw) scale(1.14);box-shadow:0 2.2cqw 3.4cqw -1cqw #000c,0 0 4cqw -.4cqw var(--c);outline:.22cqw solid #fff;outline-offset:.32cqw}
+.tile.f::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.45) 50%,transparent 60%);animation:sheen 3.2s ease-in-out infinite}
+@keyframes sheen{0%,55%{transform:translateX(-60%)}100%{transform:translateX(60%)}}
+.ambi{position:absolute;left:0;right:0;bottom:-12cqw;height:24cqw;background:radial-gradient(40% 60% at 13% 50%,var(--c),transparent 70%);opacity:.5;filter:blur(2cqw)}
+
+/* widgets inside TV */
+.wcol{position:absolute;top:10.5cqw;right:5cqw;width:23cqw;display:flex;flex-direction:column;gap:1.1cqw}
+.w{border-radius:1.6cqw;padding:1.2cqw 1.4cqw;font-size:1.05cqw}
+.w .h{display:flex;justify-content:space-between;color:#fffb;font-size:.95cqw;margin-bottom:.5cqw}
+.w .big{font-size:2.9cqw;font-weight:300;line-height:1}
+.days{display:flex;justify-content:space-between;margin-top:.8cqw;color:#fffd;font-size:.95cqw}
+.days span{display:flex;flex-direction:column;align-items:center;gap:.2cqw}
+.np{display:flex;gap:1cqw;align-items:center}
+.np .art{width:4.6cqw;aspect-ratio:1;border-radius:.8cqw;background:linear-gradient(135deg,#ff7a59,#7b2ff7 70%,#1b1340);flex:none}
+.np b{display:block;font-weight:500;font-size:1.1cqw}
+.np small{color:#fffa;font-size:.95cqw}
+.prog{height:.3cqw;border-radius:9px;background:#fff3;margin-top:.7cqw;overflow:hidden}.prog i{display:block;height:100%;width:38%;background:#fff}
+.ctl{display:flex;gap:1.2cqw;margin-top:.6cqw;font-size:1cqw;color:#fffd}
+.note{font-size:1.15cqw;line-height:1.35}
+
+/* customise */
+.side{position:absolute;top:0;left:0;bottom:0;width:30%;padding:3.4cqw 2.2cqw;display:flex;flex-direction:column;gap:.7cqw;border-width:0 1px 0 0;border-radius:0}
+.side h4{margin:0 0 .8cqw;font-size:1.9cqw;font-weight:300}
+.row{display:flex;justify-content:space-between;align-items:center;padding:.95cqw 1.3cqw;border-radius:1.2cqw;background:rgba(255,255,255,.07);font-size:1.15cqw}
+.row em{font-style:normal;opacity:.65;font-size:1cqw}
+.row.f{background:#fff;color:#111}
+.preview{position:absolute;left:34%;top:6cqw;width:60%;aspect-ratio:16/9;border-radius:1.2cqw;overflow:hidden;outline:.15cqw solid #fff6;container-type:inline-size}
+.preview .slot{position:absolute;border:.3cqw dashed #fff;border-radius:2cqw;right:4cqw;top:9cqw;width:26cqw;height:30cqw;display:grid;place-items:center;font-size:2.4cqw;background:#ffffff14}
+.thumbs{position:absolute;left:34%;right:6%;bottom:4cqw;display:flex;gap:1.2cqw}
+.thumbs div{flex:1;aspect-ratio:16/10;border-radius:1cqw;position:relative;overflow:hidden}
+.thumbs div span{position:absolute;left:.6cqw;bottom:.5cqw;font-size:.9cqw;font-weight:500;text-shadow:0 1px 4px #000}
+.thumbs .sel{outline:.22cqw solid #fff;outline-offset:.25cqw}
+
+/* inputs */
+.inputs{position:absolute;left:5cqw;right:5cqw;top:12cqw;display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw}
+.inp{border-radius:1.8cqw;padding:1.8cqw;min-height:12cqw;display:flex;flex-direction:column;justify-content:space-between}
+.inp b{font-size:1.7cqw;font-weight:500}
+.inp small{font-size:1.05cqw;color:#fffb}
+.dot{display:inline-block;width:.8cqw;height:.8cqw;border-radius:50%;margin-right:.6cqw;vertical-align:middle}
+.inp.f{background:#fff;color:#111}.inp.f small{color:#333}
+
+/* quick panel */
+.qp{position:absolute;top:0;right:0;bottom:0;width:32%;padding:3.4cqw 2.2cqw;display:flex;flex-direction:column;gap:.75cqw;border-radius:0;border-width:0 0 0 1px}
+.qp h4{margin:0 0 .5cqw;font-size:1.8cqw;font-weight:300}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:.75cqw}
+.qt{border-radius:1.2cqw;padding:1cqw 1.2cqw;background:rgba(255,255,255,.08);font-size:1.05cqw;display:flex;flex-direction:column;gap:.2cqw}
+.qt em{font-style:normal;opacity:.65;font-size:.95cqw}
+.qt.on{background:rgba(255,255,255,.22)}
+.qt.f{background:#fff;color:#111}
+.bar{height:.45cqw;border-radius:9px;background:#fff3;overflow:hidden;margin-top:.5cqw}.bar i{display:block;height:100%;width:62%;background:#fff}
+
+/* profiles */
+.who{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;background:#05060acc}
+.who h4{margin:0;font-weight:300;font-size:2.6cqw}
+.people{display:flex;gap:4cqw}
+.person{display:flex;flex-direction:column;align-items:center;gap:1cqw;font-size:1.4cqw}
+.person i{width:10cqw;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:3.4cqw;font-weight:600;color:#111}
+.person.f i{outline:.3cqw solid #fff;outline-offset:.5cqw;transform:scale(1.08)}
+.person small{font-size:1cqw;color:#fffa}
+
+/* phone upload */
+.qrpanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56%;border-radius:2.4cqw;padding:3cqw;display:flex;gap:3cqw;align-items:center}
+.qr{width:17cqw;aspect-ratio:1;background:#fff;border-radius:1.2cqw;padding:1.2cqw;display:grid;grid-template-columns:repeat(21,1fr);flex:none}
+.qr i{display:block}
+.qrtext b{display:block;font-size:2.2cqw;font-weight:400;line-height:1.15;margin-bottom:1cqw}
+.qrtext span{font-size:1.15cqw;color:#fffc;display:block;margin-top:.5cqw}
+
+/* art */
+.art .clock{top:auto;bottom:5.5cqw}
+.art .clock b{font-size:12cqw}
+.artw{position:absolute;right:5cqw;bottom:6cqw;display:flex;gap:1cqw}
+.artw .w{width:15cqw}
+
+/* gallery of widgets (page, not TV) */
+.wg{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.wcard{border-radius:20px;padding:18px;min-height:150px;position:relative;overflow:hidden;background:linear-gradient(160deg,#5e4f86,#2a2440);border:1px solid #ffffff22}
+.wcard h3{font-size:15px;margin:0 0 2px}
+.wcard p{font-size:13px;color:#ffffffbb;margin:0}
+.wcard .v{font-size:34px;font-weight:300;line-height:1.1;margin-top:10px;color:#fff}
+.tag{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;margin-top:10px;background:#ffffff22;color:#fff}
+
+/* feature table */
+.ft{display:grid;gap:0}
+.fr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) 110px;gap:16px;padding:14px 0;border-top:1px solid var(--line);font-size:15px;align-items:start}
+.fr b{font-weight:500}
+.fr span{color:#c9d0db}
+.st{font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;justify-self:start}
+.st.y{background:#8fe3c022;color:var(--ok)}.st.p{background:#f3d38a22;color:var(--part)}.st.n{background:#ff8f8f22;color:var(--no)}
+
+/* customise options */
+.opts{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.opts .card h3{display:flex;justify-content:space-between}
+.opts li{font-size:15px}
+
+/* robustness */
+.tests{display:grid;gap:10px}
+.t{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 140px;gap:16px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.t em{font-style:normal;color:var(--ice);text-align:right}
+
+.budget{display:grid;gap:12px}
+.brow{display:grid;grid-template-columns:150px minmax(0,1fr) 92px;gap:12px;align-items:center;font-size:14px}
+.brow .tr{height:12px;background:#1e2330;border-radius:9px;position:relative;overflow:hidden}
+.brow .tr i{position:absolute;inset:0 auto 0 0;border-radius:9px}
+.brow .now{background:#6b7385}.brow .goal{background:var(--ice)}
+.brow em{font-style:normal;color:var(--mute);text-align:right}
+.steps{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.step{border-top:3px solid var(--ice);padding-top:14px}
+.step:nth-child(2){border-color:#c4b5ff}.step:nth-child(3){border-color:var(--glow)}.step:nth-child(4){border-color:var(--ok)}.step:nth-child(5){border-color:var(--part)}
+.step h3 span{color:var(--mute);font-weight:400}
+.step li{font-size:15px}
+.d{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px;padding:16px 0;border-top:1px solid var(--line)}
+.d .rec{color:var(--ice);font-weight:500}
+@media(max-width:640px){.fr,.t,.d{grid-template-columns:1fr;gap:6px}.t em{text-align:left}.brow{grid-template-columns:96px minmax(0,1fr) 70px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2347"/><stop offset=".55" stop-color="#7a5a8c"/><stop offset=".8" stop-color="#f0a27f"/><stop offset="1" stop-color="#ffd3a8"/></linearGradient>
+    <radialGradient id="sun" cx=".66" cy=".62" r=".35"><stop offset="0" stop-color="#ffe9c4" stop-opacity=".95"/><stop offset=".25" stop-color="#ffbf8f" stop-opacity=".55"/><stop offset="1" stop-color="#ff9d7a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d7aa6"/><stop offset="1" stop-color="#6c5f8b"/></linearGradient>
+    <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f4672"/><stop offset="1" stop-color="#3a3459"/></linearGradient>
+    <linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262443"/><stop offset="1" stop-color="#17162b"/></linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9a283"/><stop offset="1" stop-color="#1a1a30"/></linearGradient>
+    <linearGradient id="nsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070f"/><stop offset=".7" stop-color="#16203d"/><stop offset="1" stop-color="#2a3560"/></linearGradient>
+    <linearGradient id="city" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1530"/><stop offset="1" stop-color="#3b2a5a"/></linearGradient>
+    <symbol id="dusk" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+      <rect width="1600" height="900" fill="url(#sky)"/>
+      <rect width="1600" height="900" fill="url(#sun)"/>
+      <path d="M0 520 L180 430 L300 470 L470 360 L600 440 L760 390 L900 300 L1040 410 L1180 350 L1340 430 L1480 380 L1600 420 V900 H0Z" fill="url(#m1)"/>
+      <path d="M900 300 L960 360 L930 352 L900 380 L880 340Z" fill="#c9bfd8" opacity=".7"/>
+      <path d="M0 600 L140 520 L260 560 L420 470 L560 560 L700 510 L860 590 L1000 500 L1160 580 L1300 520 L1460 590 L1600 540 V900 H0Z" fill="url(#m2)"/>
+      <path d="M0 640 L1600 640 V900 H0Z" fill="url(#lake)" opacity=".85"/>
+      <ellipse cx="1060" cy="660" rx="160" ry="10" fill="#ffd9b8" opacity=".55"/>
+      <ellipse cx="1060" cy="690" rx="90" ry="6" fill="#ffd9b8" opacity=".35"/>
+      <path d="M0 700 L120 650 L260 690 L380 640 L520 700 L600 680 V900 H0Z" fill="url(#m3)"/>
+      <path d="M1100 720 L1240 660 L1380 700 L1520 650 L1600 670 V900 H1100Z" fill="url(#m3)"/>
+    </symbol>
+    <symbol id="night" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+      <rect width="1600" height="900" fill="url(#nsky)"/>
+      <g fill="#fff"><circle cx="210" cy="120" r="2"/><circle cx="420" cy="80" r="1.5"/><circle cx="640" cy="150" r="2"/><circle cx="860" cy="60" r="1.4"/><circle cx="1010" cy="170" r="2.2"/><circle cx="1220" cy="90" r="1.6"/><circle cx="1400" cy="200" r="2"/><circle cx="1500" cy="70" r="1.3"/><circle cx="320" cy="260" r="1.2"/><circle cx="1120" cy="280" r="1.4"/><circle cx="760" cy="230" r="1.2"/></g>
+      <circle cx="1240" cy="230" r="54" fill="#f4f1e6"/>
+      <circle cx="1240" cy="230" r="120" fill="#f4f1e6" opacity=".06"/>
+      <path d="M0 640 L200 520 L330 580 L520 450 L700 560 L880 480 L1060 590 L1240 500 L1420 580 L1600 520 V900 H0Z" fill="#141a33"/>
+      <path d="M0 720 L240 640 L420 700 L620 630 L820 710 L1040 650 L1260 720 L1460 660 L1600 700 V900 H0Z" fill="#0b0f20"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="band" style="padding-bottom:20px">
+<div class="wrap">
+  <h1>A cinematic home screen with widgets, profiles and art mode</h1>
+  <p class="lead">Version 2 of the plan. Same direction as before (a living photograph, frosted glass, large lit-up tiles), plus 12 widgets, a full customisation mode, profiles with a kids mode, and the flagship-TV features that are possible on this TV. It ends with a testing plan, because a home screen must never crash.</p>
+  <p class="mute">Nothing below is built yet. App names, inputs and music in the mockups are examples.</p>
+</div>
+</div>
+
+<div class="band" style="padding-top:0">
+<div class="wrap">
+  <div class="tv" style="--c:#e50914" aria-label="Mockup of the new home screen with widgets">
+    <svg class="scene kb" aria-hidden="true"><use href="#dusk"/></svg>
+    <div class="shade"></div>
+    <div class="ambi"></div>
+    <div class="top">
+      <div class="pills glass"><span class="on">Home</span><span>Apps</span><span>Inputs</span><span>Art</span><span>Settings</span></div>
+      <div class="status"><span>Wi‑Fi</span><span>Headphones</span><span class="avatar">M</span></div>
+    </div>
+    <div class="clock"><b>19:42</b><i>Saturday 12 December · Good evening</i></div>
+    <div class="wcol">
+      <div class="w glass dark">
+        <div class="h"><span>Weather</span><span>Light rain later</span></div>
+        <div class="big">7°</div>
+        <div class="days"><span>Sun<b>9°</b></span><span>Mon<b>6°</b></span><span>Tue<b>8°</b></span><span>Wed<b>10°</b></span></div>
+      </div>
+      <div class="w glass dark">
+        <div class="h"><span>Now playing</span><span>Spotify</span></div>
+        <div class="np"><div class="art"></div><div><b>Midnight Drive</b><small>Example artist</small></div></div>
+        <div class="prog"><i></i></div>
+        <div class="ctl"><span>Previous</span><span>Pause</span><span>Next</span></div>
+      </div>
+      <div class="w glass dark"><div class="h"><span>Family note</span><span>from phone</span></div><div class="note">Dinner at 8. Movie night after!</div></div>
+    </div>
+    <div class="focusname">Netflix<small>OK to open · hold OK for options</small></div>
+    <div class="dock">
+      <div class="lbl">Favourites</div>
+      <div class="tiles">
+        <div class="tile f" style="--c:#e50914;background:#141414;color:#e50914">NETFLIX</div>
+        <div class="tile" style="background:#fff;color:#f00">YouTube</div>
+        <div class="tile" style="background:#1a98ff">prime</div>
+        <div class="tile" style="background:#0d1b48">HBO max</div>
+        <div class="tile" style="background:#1db954;color:#000">Spotify</div>
+        <div class="tile" style="background:#7b5bf5">Stremio</div>
+        <div class="tile" style="background:#222;color:#fff">HDMI 1</div>
+        <div class="tile glass" style="font-size:2cqw;font-weight:300">+</div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">Home screen. On the right are three widgets you choose: weather, what's playing in any music or video app, and a note sent from a phone. The dock can also hold an HDMI input. The selected tile lifts, catches a light streak and casts a glow in its own colour.</p>
+</div>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#flagship">Flagship features</a><a href="#widgets">Widgets</a><a href="#customise">Customisation</a><a href="#screens">More screens</a><a href="#robust">Robustness</a><a href="#speed">Speed</a><a href="#phases">Build phases</a><a href="#decide">Decisions</a>
+</nav>
+
+<section id="flagship" class="band">
+<div class="wrap">
+  <h2>Flagship TV features, and which we can have</h2>
+  <p>I checked each one against what this TV allows: HDMI inputs, the media sessions behind "now playing", screen overlays, the screensaver setting and Bluetooth. "Partly" means it works but leans on a TCL screen for one step.</p>
+  <div class="ft">
+    <div class="fr"><b>Samsung Art Mode / LG Gallery</b><span>Art mode: full-screen photos or your own pictures, a large clock and up to two widgets. It also becomes the TV's screensaver.</span><i class="st y">Yes</i></div>
+    <div class="fr"><b>Send photos from your phone</b><span>Scan a QR code on the TV. Your phone opens a page on the TV over home Wi‑Fi, where you can send photos for art mode or a note for the home screen. Nothing goes to the internet.</span><i class="st y">Yes</i></div>
+    <div class="fr"><b>Apple TV "now playing"</b><span>A widget and quick-panel card showing artwork, title and play/pause/next for Spotify, YouTube Music, VLC and others.</span><i class="st y">Yes</i></div>
+    <div class="fr"><b>Philips Ambilight</b><span>An ambient glow in the selected app's colour across our screens. Real lights behind the TV aren't possible.</span><i class="st y">On screen</i></div>
+    <div class="fr"><b>Named inputs (HDMI-CEC)</b><span>An Inputs page with HDMI 1–3 and the antenna, showing what's connected and, where the device reports it, its name (for example "PlayStation 5"). Any input can be pinned to the dock.</span><i class="st y">Yes</i></div>
+    <div class="fr"><b>Eye comfort / night mode</b><span>After sunset, a warm, dim filter over everything, including inside Netflix. It fades in slowly and can be switched off in the quick panel.</span><i class="st y">Yes</i></div>
+    <div class="fr"><b>Profiles and kids mode</b><span>Separate favourites, wallpaper and widgets for each person. A Kids profile shows only approved apps, has a daily time limit and needs a PIN to leave.</span><i class="st y">Yes</i></div>
+    <div class="fr"><b>Recent apps / continue</b><span>A "Recent" row on the Apps page, and double-pressing Home jumps back to the last app.</span><i class="st y">Yes</i></div>
+    <div class="fr"><b>Quick settings card</b><span>A glass side panel on the Menu button: Wi‑Fi, eye comfort, sleep timer, picture and sound modes, Bluetooth audio, game mode, restart.</span><i class="st p">Partly</i></div>
+    <div class="fr"><b>Sleep timer</b><span>Our timer counts down and shows a 60‑second warning. The final switch-off uses TCL's own sleep-timer setting.</span><i class="st p">Partly</i></div>
+    <div class="fr"><b>Bluetooth headphones</b><span>Lists paired headphones and speakers with their status. Connecting a new device opens the TV's Bluetooth screen.</span><i class="st p">Partly</i></div>
+    <div class="fr"><b>Game bar / game mode</b><span>A Game tile in the quick panel that opens TCL's game bar. HDMI game mode stays automatic.</span><i class="st p">Partly</i></div>
+    <div class="fr"><b>Multi View (two things at once)</b><span>Needs system-level video support that only TCL's own software has.</span><i class="st n">No</i></div>
+    <div class="fr"><b>Always Ready (art when "off")</b><span>Only the system can control power. Art mode as the screensaver is the closest we can get.</span><i class="st n">No</i></div>
+    <div class="fr"><b>"Continue watching" from inside apps</b><span>Android only lets Google's own launcher read these.</span><i class="st n">No</i></div>
+  </div>
+</div>
+</section>
+
+<section id="widgets" class="band">
+<div class="wrap">
+  <h2>Twelve widgets</h2>
+  <p>Choose up to three for the home screen and up to two for art mode. Each comes in small or medium size, uses the same frosted glass, and shows a calm "not available" state rather than breaking when it has no data.</p>
+  <div class="wg">
+    <div class="wcard" style="background:linear-gradient(160deg,#3b6fb6,#1c2e57)"><h3>Weather</h3><p>Now, today's high/low and 4 days</p><div class="v">7° <span style="font-size:15px">Light rain later</span></div><span class="tag">Open-Meteo, no account</span></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#ff7a59,#7b2ff7)"><h3>Now playing</h3><p>Artwork, title and controls for any media app</p><div class="v" style="font-size:20px;font-weight:500">Midnight Drive</div><span class="tag">Play · Pause · Next</span></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#47505f,#1d222c)"><h3>Clock styles</h3><p>Large, stacked, analogue or word clock</p><div class="v">It's twenty to eight</div></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#f6c26b,#c4614a)"><h3>Family note</h3><p>Typed on a phone and sent to the TV</p><div class="v" style="font-size:20px;font-weight:500">Dinner at 8!</div><span class="tag">Sent via QR code</span></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#5fb79a,#1f4f47)"><h3>Photo frame</h3><p>A slideshow of photos you sent from your phone</p><div class="v" style="font-size:20px">24 photos</div></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#c48bff,#3a2a6a)"><h3>Countdown</h3><p>Days until an event you set</p><div class="v">12 days <span style="font-size:15px">to holiday</span></div></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#ffb38a,#5b3a6f)"><h3>Sun and moon</h3><p>Sunrise, sunset and moon phase, worked out on the TV</p><div class="v" style="font-size:22px">Sunset 15:53</div></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#7fd1c7,#2a5d6b)"><h3>Air quality</h3><p>Today's air quality index and pollen</p><div class="v">Good <span style="font-size:15px">AQI 22</span></div></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#6e7fb5,#222a4a)"><h3>World clocks</h3><p>Two cities of your choice</p><div class="v" style="font-size:22px">Dubai 23:42 · New York 14:42</div></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#596273,#1b1f29)"><h3>TV status</h3><p>Free memory, storage, Wi‑Fi strength, Bluetooth devices</p><div class="v" style="font-size:22px">Memory 54% free</div></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#e58aa8,#5a2a4a)"><h3>Quote of the day</h3><p>A short daily quote, built in, works offline</p><div class="v" style="font-size:18px;font-weight:400">A new line every morning</div></div>
+    <div class="wcard" style="background:linear-gradient(160deg,#8fb3ff,#2a3a7a)"><h3>Screen time</h3><p>Today's TV time and most-used apps (useful with kids mode)</p><div class="v" style="font-size:22px">2 h 10 m today</div></div>
+  </div>
+  <p class="cap">Sample data. Every widget is drawn into the same glass card on the TV, and these colours just tell them apart here.</p>
+</div>
+</section>
+
+<section id="customise" class="band">
+<div class="wrap">
+  <h2>Customisation mode</h2>
+  <p>Hold Menu on the home screen, or go to Settings and then Home screen. The home screen shrinks to a live preview, so you see every change before leaving.</p>
+  <div class="tv" aria-label="Mockup of customisation mode">
+    <svg class="scene" aria-hidden="true"><use href="#dusk"/></svg>
+    <div class="shade" style="background:#0009"></div>
+    <div class="side glass dark">
+      <h4>Customise</h4>
+      <div class="row f">Wallpaper <em>Dusk landscapes</em></div>
+      <div class="row">Widgets <em>3 of 3</em></div>
+      <div class="row">Clock <em>Large · 24h</em></div>
+      <div class="row">Dock <em>Large · 8 apps</em></div>
+      <div class="row">Look <em>Frosted · Auto colour</em></div>
+      <div class="row">Night <em>Eye comfort after sunset</em></div>
+      <div class="row">Profiles <em>Me, Kids</em></div>
+      <div class="row">Sounds and motion <em>On</em></div>
+    </div>
+    <div class="preview">
+      <svg class="scene" aria-hidden="true"><use href="#dusk"/></svg>
+      <div class="shade"></div>
+      <div style="position:absolute;left:5cqw;top:9cqw"><b style="font-weight:200;font-size:13cqw;letter-spacing:-.04em;line-height:1">19:42</b></div>
+      <div class="slot">Widgets</div>
+      <div style="position:absolute;left:5cqw;bottom:5cqw;display:flex;gap:2cqw">
+        <i style="width:12cqw;aspect-ratio:1;border-radius:2.6cqw;background:#141414;outline:.35cqw solid #fff"></i><i style="width:12cqw;aspect-ratio:1;border-radius:2.6cqw;background:#fff"></i><i style="width:12cqw;aspect-ratio:1;border-radius:2.6cqw;background:#1a98ff"></i><i style="width:12cqw;aspect-ratio:1;border-radius:2.6cqw;background:#1db954"></i><i style="width:12cqw;aspect-ratio:1;border-radius:2.6cqw;background:#7b5bf5"></i>
+      </div>
+    </div>
+    <div class="thumbs">
+      <div class="sel"><svg class="scene" aria-hidden="true"><use href="#dusk"/></svg><span>Dusk</span></div>
+      <div><svg class="scene" aria-hidden="true"><use href="#night"/></svg><span>Night sky</span></div>
+      <div style="background:linear-gradient(135deg,#0d1530,#3b2a5a 60%,#ff7a59)"><span>Cities</span></div>
+      <div style="background:radial-gradient(circle at 30% 30%,#7fd1c7,#2a3a7a 70%)"><span>Abstract</span></div>
+      <div style="background:linear-gradient(135deg,#5fb79a,#1f4f47)"><span>Your photos</span></div>
+    </div>
+  </div>
+  <p class="cap">Customisation mode with Wallpaper selected. Moving down the list changes the strip at the bottom: widget slots, clock styles, dock sizes and so on.</p>
+
+  <div class="opts" style="margin-top:28px">
+    <div class="card"><h3>Wallpaper</h3><ul><li>Collections: dusk landscapes, night sky, cities, abstract, your photos</li><li>Follow time of day: on or off</li><li>Change every 1, 5 or 15 minutes, or daily</li><li>Motion: slow drift, still, or off</li></ul></div>
+    <div class="card"><h3>Widgets</h3><ul><li>Pick up to 3 for home and 2 for art mode</li><li>Order and size (small or medium)</li><li>Position: right column or under the clock</li><li>Per-widget settings, such as weather city or countdown date</li></ul></div>
+    <div class="card"><h3>Clock</h3><ul><li>Large, stacked, analogue or word clock</li><li>12 or 24 hours, show seconds</li><li>Greeting on or off</li><li>Date format</li></ul></div>
+    <div class="card"><h3>Dock</h3><ul><li>Reorder by holding OK and moving</li><li>Large (7 tiles) or compact (10 tiles)</li><li>Names under tiles: on or off</li><li>Pin inputs such as HDMI 1</li></ul></div>
+    <div class="card"><h3>Look</h3><ul><li>Glass: clear, frosted or solid (fastest)</li><li>Accent: auto from app or 6 fixed colours</li><li>Ambient glow: on or off</li><li>Text size: normal or large</li></ul></div>
+    <div class="card"><h3>Night, profiles, sounds</h3><ul><li>Eye comfort: off, after sunset, or always</li><li>Profiles: add, rename, avatar colour, PIN</li><li>Kids: allowed apps and daily limit</li><li>Soft UI sounds and reduced motion</li></ul></div>
+  </div>
+</div>
+</section>
+
+<section id="screens" class="band">
+<div class="wrap">
+  <h2>More screens</h2>
+  <div class="two">
+    <div>
+      <div class="tv" aria-label="Mockup of inputs page">
+        <svg class="scene" aria-hidden="true"><use href="#night"/></svg>
+        <div class="shade" style="background:#0007"></div>
+        <div class="top">
+          <div class="pills glass"><span>Home</span><span>Apps</span><span class="on">Inputs</span><span>Art</span><span>Settings</span></div>
+          <div class="status"><span class="avatar">M</span></div>
+        </div>
+        <div class="inputs">
+          <div class="inp f"><b>HDMI 1</b><small><i class="dot" style="background:#18a957"></i>PlayStation 5 · connected</small></div>
+          <div class="inp glass dark"><b>HDMI 2</b><small><i class="dot" style="background:#ffffff55"></i>Nothing connected</small></div>
+          <div class="inp glass dark"><b>HDMI 3 (ARC)</b><small><i class="dot" style="background:#18a957"></i>Soundbar · connected</small></div>
+          <div class="inp glass dark"><b>Antenna</b><small>Live TV channels</small></div>
+          <div class="inp glass dark"><b>Screen mirroring</b><small>Phone or laptop</small></div>
+          <div class="inp glass dark"><b>AirPlay</b><small>iPhone and Mac</small></div>
+        </div>
+      </div>
+      <p class="cap">Inputs: live status for each port, with device names where the device reports them.</p>
+    </div>
+    <div>
+      <div class="tv" aria-label="Mockup of quick panel">
+        <svg class="scene" aria-hidden="true"><use href="#dusk"/></svg>
+        <div class="shade" style="background:#0006"></div>
+        <div class="qp glass dark">
+          <h4>Quick settings</h4>
+          <div class="w" style="background:rgba(255,255,255,.08);padding:1cqw 1.2cqw"><div class="np"><div class="art" style="width:3.6cqw"></div><div><b>Midnight Drive</b><small>Spotify · Pause · Next</small></div></div></div>
+          <div class="qgrid">
+            <div class="qt f">Wi‑Fi<em>Home network</em></div>
+            <div class="qt on">Eye comfort<em>On until 07:00</em></div>
+            <div class="qt">Sleep timer<em>Off</em></div>
+            <div class="qt">Headphones<em>Paired, not connected</em></div>
+            <div class="qt">Picture<em>Movie</em></div>
+            <div class="qt">Sound<em>Standard</em></div>
+            <div class="qt">Game bar<em>Opens TCL</em></div>
+            <div class="qt">Restart<em>Hold OK</em></div>
+          </div>
+          <div class="qt">Brightness<div class="bar"><i></i></div></div>
+        </div>
+      </div>
+      <p class="cap">Quick panel on the Menu button, over whatever is on screen. Eye comfort is on.</p>
+    </div>
+    <div>
+      <div class="tv" aria-label="Mockup of profile picker">
+        <svg class="scene" aria-hidden="true"><use href="#dusk"/></svg>
+        <div class="who">
+          <h4>Who's watching?</h4>
+          <div class="people">
+            <div class="person f"><i style="background:linear-gradient(135deg,#ffb38a,#e86a8a)">M</i>Me</div>
+            <div class="person"><i style="background:linear-gradient(135deg,#9fe3c0,#4fb3d9)">K</i>Kids<small>1 h 20 m left today</small></div>
+            <div class="person"><i style="background:#ffffff33;color:#fff">+</i>Add</div>
+          </div>
+        </div>
+      </div>
+      <p class="cap">Profiles appear at start-up only if you've added more than one.</p>
+    </div>
+    <div>
+      <div class="tv" aria-label="Mockup of phone upload screen">
+        <svg class="scene" aria-hidden="true"><use href="#night"/></svg>
+        <div class="shade" style="background:#0008"></div>
+        <div class="qrpanel glass dark">
+          <div class="qr" id="qr"></div>
+          <div class="qrtext"><b>Send photos or a note from your phone</b><span>1. Scan with your phone's camera</span><span>2. Choose photos or type a note</span><span>3. They appear on the TV straight away</span><span style="color:#fff8;margin-top:1cqw">Only works on your home Wi‑Fi. Nothing leaves your network.</span></div>
+        </div>
+      </div>
+      <p class="cap">Phone upload, for art mode, the photo frame and family notes.</p>
+    </div>
+  </div>
+
+  <div class="tv art" style="margin-top:28px" aria-label="Mockup of art mode">
+    <svg class="scene kb" aria-hidden="true"><use href="#night"/></svg>
+    <div class="shade" style="background:linear-gradient(0deg,#000a,#0000 50%)"></div>
+    <div class="clock"><b>23:10</b><i>Sunday 13 December</i></div>
+    <div class="artw">
+      <div class="w glass dark"><div class="h"><span>Tonight</span><span>Clear</span></div><div class="big">4°</div></div>
+      <div class="w glass dark"><div class="h"><span>Moon</span><span>Waxing</span></div><div class="big" style="font-size:2cqw">Sunrise 08:01</div></div>
+    </div>
+  </div>
+  <p class="cap">Art mode: also the screensaver after 10 minutes of no use. Late at night it dims and turns warmer, with no bright white anywhere.</p>
+</div>
+</section>
+
+<section id="robust" class="band">
+<div class="wrap">
+  <h2>Making it robust</h2>
+  <p>No software can honestly be promised bug-free. But a home screen can't be allowed to crash, so this is built in from the start, and every build has to pass these tests before you see it.</p>
+  <div class="grid">
+    <div class="card"><h3>Can't trap the TV</h3><p>If the home screen crashes twice within a minute, it restarts in a plain "safe mode" layout. Android's basic fallback home also stays installed, and the one-command undo list is kept up to date.</p></div>
+    <div class="card"><h3>Widgets can't take it down</h3><p>Each widget runs inside its own guard. A broken one shows "not available" and the rest carry on.</p></div>
+    <div class="card"><h3>Focus never gets lost</h3><p>Every screen has an explicit map of where each button press goes. Each row remembers the last selected item, and the selection never goes off-screen.</p></div>
+    <div class="card"><h3>Offline and empty states</h3><p>Weather is cached with a "last updated" time. No Wi‑Fi, no favourites, 0 or 80 apps, very long app names and missing icons are each designed for.</p></div>
+    <div class="card"><h3>Memory has hard limits</h3><p>Image caches have fixed sizes. When Android asks for memory back, photos are released at once. One full-size photo is held at a time.</p></div>
+    <div class="card"><h3>Settings can't corrupt</h3><p>Settings are saved as a versioned file with automatic upgrades. If a file is damaged, it falls back to defaults rather than crashing.</p></div>
+  </div>
+  <h3 style="margin-top:28px">Tests every build must pass on the real TV</h3>
+  <div class="tests">
+    <div class="t"><b>Remote walk-through</b><span>A script presses through every screen and option with the remote and takes screenshots for checking.</span><em>All screens</em></div>
+    <div class="t"><b>Random-press stress test</b><span>20,000 random button presses with Android's monkey tool.</span><em>0 crashes, 0 freezes</em></div>
+    <div class="t"><b>Two-hour soak</b><span>Left running with photos changing, with memory checked every 5 minutes.</span><em>Memory flat</em></div>
+    <div class="t"><b>Restart test</b><span>Three restarts in a row.</span><em>Home every time</em></div>
+    <div class="t"><b>No internet</b><span>Wi‑Fi off, then back on.</span><em>Calm states, recovers</em></div>
+    <div class="t"><b>App changes</b><span>Install, update and remove apps while the home screen is open.</span><em>Updates in place</em></div>
+    <div class="t"><b>Speed</b><span>Start-up time, button response and idle CPU measured on the TV.</span><em>See budget below</em></div>
+  </div>
+</div>
+</section>
+
+<section id="speed" class="band">
+<div class="wrap">
+  <h2>Speed budget</h2>
+  <p>This TV has 2&nbsp;GB of memory and a basic chip, so even with all the new features it must be lighter than the current version.</p>
+  <div class="budget">
+    <div class="brow"><span>Memory, now</span><div class="tr"><i class="now" style="width:78%"></i></div><em>≈78 MB</em></div>
+    <div class="brow"><span>Memory, target</span><div class="tr"><i class="goal" style="width:65%"></i></div><em>&lt; 65 MB</em></div>
+    <div class="brow"><span>Idle CPU, now</span><div class="tr"><i class="now" style="width:85%"></i></div><em>≈17%</em></div>
+    <div class="brow"><span>Idle CPU, target</span><div class="tr"><i class="goal" style="width:15%"></i></div><em>&lt; 3%</em></div>
+    <div class="brow"><span>Button response</span><div class="tr"><i class="goal" style="width:50%"></i></div><em>&lt; 100 ms</em></div>
+    <div class="brow"><span>Start-up to home</span><div class="tr"><i class="goal" style="width:40%"></i></div><em>&lt; 1.5 s</em></div>
+  </div>
+  <p class="cap">How: the photo drift runs on the graphics chip, glass is blurred once per photo, widgets refresh on a timer (weather every 30 minutes) rather than constantly, and the art-mode screensaver is a separate small piece that only loads when it's needed.</p>
+</div>
+</section>
+
+<section id="phases" class="band">
+<div class="wrap">
+  <h2>Build phases</h2>
+  <p>After each phase: install, run the tests, check the speed budget, send you screenshots, and only then move on.</p>
+  <div class="steps">
+    <div class="step"><h3>1 <span>· Foundation</span></h3><ul><li>Inter font and design tokens</li><li>Living wallpaper and glass</li><li>Clock, dock, new focus effect</li><li>Ambient glow</li><li>Safe mode and test scripts</li></ul></div>
+    <div class="step"><h3>2 <span>· Navigation</span></h3><ul><li>Top pill bar</li><li>Apps page with search and recents</li><li>Inputs page</li><li>Dock reordering and inputs in dock</li></ul></div>
+    <div class="step"><h3>3 <span>· Widgets</span></h3><ul><li>Widget system and the 12 widgets</li><li>Now Playing permission</li><li>Weather and air quality</li><li>Phone upload (photos and notes)</li></ul></div>
+    <div class="step"><h3>4 <span>· Customise and profiles</span></h3><ul><li>Customisation mode</li><li>Profiles, kids mode and PIN</li><li>Quick panel</li><li>Eye comfort overlay</li></ul></div>
+    <div class="step"><h3>5 <span>· Art mode and polish</span></h3><ul><li>Art mode and screensaver</li><li>Start-up intro and sounds</li><li>Final stress and soak tests</li><li>Ready to install on your main TV</li></ul></div>
+  </div>
+</div>
+</section>
+
+<section id="decide" class="band">
+<div class="wrap">
+  <h2>Decisions</h2>
+  <p>If the defaults are fine, I'll start Phase 1 with them.</p>
+  <div class="d"><b>Photos</b><span><span class="rec">Recommended:</span> about 30 free-licence Unsplash photos in four collections, downloaded to the Mac once (about 12&nbsp;MB) and built into the app. Your own photos can be added from your phone at any time.</span></div>
+  <div class="d"><b>Font</b><span><span class="rec">Recommended:</span> download Inter (free, open-source, about 300&nbsp;KB) and build it in.</span></div>
+  <div class="d"><b>Weather and air quality</b><span><span class="rec">Recommended:</span> Open-Meteo (free, no account). It needs a city, so tell me yours, or I'll leave these widgets off until you set one in customisation mode.</span></div>
+  <div class="d"><b>Permissions</b><span><span class="rec">Recommended:</span> I grant three permissions over ADB: reading what's playing (Now Playing), drawing over other apps (eye comfort) and app usage (recents and screen time). Each can be revoked.</span></div>
+</div>
+</section>
+
+<section class="band" style="border-bottom:0">
+<div class="wrap">
+  <h3>Sources</h3>
+  <ul class="mute">
+    <li><a href="https://www.apple.com/newsroom/2025/06/apple-tv-brings-a-beautiful-redesign-and-enhanced-home-entertainment-experience/">Apple: Apple TV redesign (tvOS 26, Liquid Glass)</a></li>
+    <li><a href="https://appleinsider.com/articles/25/06/18/tvos-26-hands-on-sleek-liquid-glass-redesign-new-control-center-and-more">AppleInsider: tvOS 26 hands-on</a></li>
+    <li><a href="https://www.samsung.com/hk_en/support/tv-audio-video/how-to-use-art-mode-on-your-samsung-tv/">Samsung: how to use Art mode</a></li>
+    <li><a href="https://www.mediavillage.com/article/what-smart-tv-consumers-do-and-dont-do-with-their-devices/amp/">MediaVillage: what smart TV owners actually use</a></li>
+    <li><a href="https://www.techradar.com/best/webos-vs-tizen-vs-roku-vs-android-tv">TechRadar: best smart TV platform of 2026</a></li>
+    <li><a href="https://www.rtings.com/tv/learn/best-smart-features">RTINGS: smart platform overview</a></li>
+    <li><a href="https://dribbble.com/search/smart-tv-ui">Dribbble: smart TV UI</a> and <a href="https://dribbble.com/search/tv-launcher-glassmorphism">TV launcher glassmorphism</a></li>
+    <li><a href="https://developer.android.com/design/ui/tv/guides/foundations/design-for-tv">Android: Design for TV</a></li>
+    <li><a href="https://developer.amazon.com/docs/fire-tv/design-and-user-experience-guidelines.html">Amazon: Fire TV design guidelines</a></li>
+    <li><a href="https://smashingmagazine.com/2025/09/designing-tv-principles-patterns-practical-guidance/">Smashing Magazine: Designing for TV, part 2</a></li>
+    <li><a href="https://medium.com/@OddNetworks/replicating-tvos-parallax-focus-effect-on-custom-uiviews-ed9a8fa266a8">Odd Networks: tvOS parallax focus effect</a></li>
+    <li><a href="https://open-meteo.com/">Open-Meteo: free weather API</a></li>
+  </ul>
+</div>
+</section>
+
+<script>
+{
+  const qr = document.getElementById('qr');
+  if (qr) {
+    const n = 21, cells = [];
+    const finder = (r, c, R, C) => {
+      const y = r - R, x = c - C;
+      if (y < 0 || x < 0 || y > 6 || x > 6) return null;
+      return y === 0 || y === 6 || x === 0 || x === 6 || (y > 1 && y < 5 && x > 1 && x < 5);
+    };
+    let s = 7;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      let on = finder(r, c, 0, 0) ?? finder(r, c, 0, 14) ?? finder(r, c, 14, 0);
+      if (on === null) { s = (s * 1103515245 + 12345) % 2147483648; on = (s >> 16) % 2 === 0; }
+      cells.push('<i style="background:' + (on ? '#111' : '#fff') + '"></i>');
+    }
+    qr.innerHTML = cells.join('');
+  }
+}
+</script>
+</body>
+</html>

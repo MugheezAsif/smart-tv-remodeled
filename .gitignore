@@ -1,0 +1,17 @@
+# Build output and the local signing key
+tv-home/build/
+tv-home/home.keystore
+*.keystore
+*.apk
+
+# Device dumps with the TV's name, Bluetooth address and network details
+tv-backup/settings-*.txt
+tv-backup/packages-*.txt
+tv-backup/home-launcher.txt
+
+# Shows the live phone-link secret
+tv-home/screenshots/phase3/4-phone-page.png
+
+# Working files from choosing wallpapers
+photo-review/
+.DS_Store

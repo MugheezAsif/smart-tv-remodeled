@@ -1,0 +1,1107 @@
+package com.custom.home;
+
+import android.app.ActivityManager;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.Shader;
+import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.wifi.WifiManager;
+import android.os.Environment;
+import android.os.StatFs;
+import android.text.format.DateFormat;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
+
+/** The twelve widgets, which ones are on the home screen, and in what order. */
+final class Widgets {
+    private Widgets() {}
+
+    static final int MAX = 3;
+
+    static final String[] KINDS = {"weather", "nowplaying", "clock", "note", "photos", "countdown",
+            "sunmoon", "air", "worldclocks", "status", "quote", "screentime"};
+
+    private static final String[] TITLES = {"Weather", "Now playing", "Clock", "Family note", "Photo frame", "Countdown",
+            "Sun and moon", "Air quality", "World clocks", "TV status", "Quote of the day", "Screen time"};
+
+    private static final String[] DESCRIPTIONS = {
+            "Now, today's high and low, and 4 days", "Artwork and controls for any media app",
+            "Analogue face and the time in words", "Notes sent from a phone", "Photos sent from a phone",
+            "Days until a date you set", "Sunrise, sunset and tonight's moon", "Air quality index and fine dust",
+            "Two cities of your choice", "Memory, storage, Wi-Fi and Bluetooth", "A short line, new every morning",
+            "Today's TV time and top apps"};
+
+    static String title(String kind) {
+        int i = Arrays.asList(KINDS).indexOf(kind);
+        return i < 0 ? kind : TITLES[i];
+    }
+
+    static String description(String kind) {
+        int i = Arrays.asList(KINDS).indexOf(kind);
+        return i < 0 ? "" : DESCRIPTIONS[i];
+    }
+
+    static List<String> chosen(Context c) {
+        String s = Store.prefs(c).getString(Prefs.scoped(c, "widgets"), "weather,nowplaying,note");
+        List<String> out = new ArrayList<>();
+        for (String k : s.split(",")) {
+            if (Arrays.asList(KINDS).contains(k) && !out.contains(k) && out.size() < MAX) out.add(k);
+        }
+        return out;
+    }
+
+    static void setChosen(Context c, List<String> list) {
+        StringBuilder sb = new StringBuilder();
+        for (String k : list) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(k);
+        }
+        Store.prefs(c).edit().putString(Prefs.scoped(c, "widgets"), sb.toString()).apply();
+    }
+
+    static Widget create(Context c, String kind, Widget.Host host) {
+        switch (kind) {
+            case "weather": return new WeatherW(c, host);
+            case "nowplaying": return new NowPlayingW(c, host);
+            case "clock": return new ClockW(c, host);
+            case "note": return new NoteW(c, host);
+            case "photos": return new PhotosW(c, host);
+            case "countdown": return new CountdownW(c, host);
+            case "sunmoon": return new SunMoonW(c, host);
+            case "air": return new AirW(c, host);
+            case "worldclocks": return new WorldClocksW(c, host);
+            case "status": return new StatusW(c, host);
+            case "quote": return new QuoteW(c, host);
+            default: return new ScreenTimeW(c, host);
+        }
+    }
+
+    // ---------------------------------------------------------------- shared bits
+
+    static String ago(long t) {
+        long m = (System.currentTimeMillis() - t) / 60_000;
+        if (m < 1) return "just now";
+        if (m < 60) return m + " min ago";
+        long h = m / 60;
+        if (h < 24) return h + " h ago";
+        return (h / 24) + " d ago";
+    }
+
+    static String duration(long ms) {
+        long m = ms / 60_000;
+        if (m < 60) return m + " m";
+        return (m / 60) + " h " + (m % 60) + " m";
+    }
+
+    static LinearLayout column(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    static LinearLayout row(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    static LinearLayout.LayoutParams lp(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
+
+    static LinearLayout.LayoutParams lpMargin(int w, int h, int left, int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+        p.leftMargin = left;
+        p.topMargin = top;
+        return p;
+    }
+
+    /** Minute timer that lines up with the clock. */
+    abstract static class Ticking extends Widget {
+        private final long every;
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                refresh();
+                long now = System.currentTimeMillis();
+                postDelayed(this, every - now % every + 30);
+            }
+        };
+
+        Ticking(Context c, String kind, Widget.Host host, long every) {
+            super(c, kind, host);
+            this.every = every;
+        }
+
+        @Override void onShow() {
+            removeCallbacks(tick);
+            long now = System.currentTimeMillis();
+            postDelayed(tick, every - now % every + 30);
+        }
+
+        @Override void onHide() { removeCallbacks(tick); }
+    }
+
+    // ---------------------------------------------------------------- 1 weather
+
+    static final class WeatherW extends Widget {
+        private final TextView caption, temp, desc, range;
+        private final Draw icon;
+        private final LinearLayout days;
+        private int iconKind = Sky.CLOUD;
+        private final Runnable poll = new Runnable() {
+            @Override public void run() {
+                Weather.refresh(getContext(), false);
+                postDelayed(this, Weather.FRESH_MS);
+            }
+        };
+
+        WeatherW(Context c, Widget.Host h) {
+            super(c, "weather", h);
+            LinearLayout col = column(c);
+            caption = text(c, 11, 500, Ui.INK_MUTE);
+            col.addView(caption);
+            LinearLayout top = row(c);
+            icon = new Draw(c, (cv, w, ht, p) -> Sky.drawWeather(cv, iconKind, 0, 0, Math.min(w, ht), p));
+            top.addView(icon, lp(Ui.dp(38), Ui.dp(38)));
+            temp = text(c, 30, 300, Ui.INK);
+            temp.setPadding(Ui.dp(8), 0, Ui.dp(10), 0);
+            top.addView(temp);
+            LinearLayout side = column(c);
+            desc = text(c, 12, 600, Ui.INK);
+            range = text(c, 11, 500, Ui.INK_MUTE);
+            range.setPadding(0, Ui.dp(2), 0, 0);
+            side.addView(desc);
+            side.addView(range);
+            top.addView(side, new LinearLayout.LayoutParams(0, -2, 1f));
+            col.addView(top, lpMargin(-1, -2, 0, Ui.dp(4)));
+            days = row(c);
+            col.addView(days, lpMargin(-1, -2, 0, Ui.dp(6)));
+            content.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override float heightDp() { return 108; }
+
+        @Override void onShow() {
+            removeCallbacks(poll);
+            post(poll);
+        }
+
+        @Override void onHide() { removeCallbacks(poll); }
+
+        @Override void onStoreChanged(String what) {
+            if (what.equals("weather")) refresh();
+            if (what.equals("city")) { refresh(); Weather.refresh(getContext(), true); }
+        }
+
+        @Override List<OptionsMenu.Item> options() {
+            List<OptionsMenu.Item> l = new ArrayList<>();
+            l.add(new OptionsMenu.Item("Change city", host::openPhonePage));
+            l.add(new OptionsMenu.Item("Update now", () -> Weather.refresh(getContext(), true)));
+            return l;
+        }
+
+        @Override void bind() {
+            Context c = getContext();
+            Store.City city = Store.city(c);
+            Weather.Now n = Weather.cached(c);
+            if (n == null) {
+                caption.setText(city.name);
+                temp.setText("—");
+                desc.setText("Loading weather");
+                range.setText("Needs the internet");
+                iconKind = Sky.CLOUD;
+                icon.invalidate();
+                days.removeAllViews();
+                return;
+            }
+            long age = System.currentTimeMillis() - n.fetched;
+            caption.setText(age > 2 * 3_600_000L ? city.name + " · updated " + ago(n.fetched) : city.name);
+            temp.setText(Weather.deg(n.temp));
+            desc.setText(Weather.describe(n.code));
+            range.setText(n.max.length > 0 ? "H " + Weather.deg(n.max[0]) + "  L " + Weather.deg(n.min[0]) : "Feels " + Weather.deg(n.feels));
+            iconKind = Sky.iconFor(n.code, n.day);
+            icon.invalidate();
+            days.removeAllViews();
+            SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+            SimpleDateFormat out = new SimpleDateFormat("EEE", Locale.getDefault());
+            for (int i = 1; i < Math.min(4, n.days.length); i++) {
+                LinearLayout d = row(c);
+                TextView name = text(c, 10, 500, Ui.INK_FAINT);
+                try { name.setText(out.format(in.parse(n.days[i]))); } catch (Exception e) { name.setText(""); }
+                final int code = n.codes[i];
+                Draw ic = new Draw(c, (cv, w, ht, p) -> Sky.drawWeather(cv, Sky.iconFor(code, true), 0, 0, Math.min(w, ht), p));
+                TextView hi = text(c, 10, 600, Ui.INK_SOFT);
+                hi.setText(Weather.deg(n.max[i]));
+                d.addView(name);
+                d.addView(ic, lpMargin(Ui.dp(14), Ui.dp(14), Ui.dp(5), 0));
+                d.addView(hi, lpMargin(-2, -2, Ui.dp(4), 0));
+                days.addView(d, new LinearLayout.LayoutParams(0, -2, 1f));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 2 now playing
+
+    static final class NowPlayingW extends Widget implements NowPlaying.Listener {
+        private final NowPlaying np;
+        private final TextView title, artist, app;
+        private final Draw art, progress;
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                progress.invalidate();
+                if (np.playing && shown) postDelayed(this, 1000);
+            }
+        };
+
+        NowPlayingW(Context c, Widget.Host h) {
+            super(c, "nowplaying", h);
+            np = new NowPlaying(c, this);
+            LinearLayout r = row(c);
+            art = new Draw(c, (cv, w, ht, p) -> {
+                float rad = Ui.dp(12);
+                if (np.art != null) {
+                    android.graphics.BitmapShader s = new android.graphics.BitmapShader(np.art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                    android.graphics.Matrix m = new android.graphics.Matrix();
+                    float k = Math.max(w / (float) np.art.getWidth(), ht / (float) np.art.getHeight());
+                    m.setScale(k, k);
+                    m.postTranslate((w - np.art.getWidth() * k) / 2f, (ht - np.art.getHeight() * k) / 2f);
+                    s.setLocalMatrix(m);
+                    p.setShader(s);
+                    cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
+                    p.setShader(null);
+                } else {
+                    p.setShader(new LinearGradient(0, 0, w, ht, 0xFF3B4A6B, 0xFF1C2333, Shader.TileMode.CLAMP));
+                    cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
+                    p.setShader(null);
+                    p.setColor(0xCCFFFFFF);
+                    float cx = w * 0.46f, cy = ht * 0.64f;
+                    cv.drawCircle(cx, cy, w * 0.1f, p);
+                    cv.drawRect(cx + w * 0.07f, ht * 0.28f, cx + w * 0.1f, cy, p);
+                    cv.drawRect(cx + w * 0.07f, ht * 0.28f, cx + w * 0.24f, ht * 0.34f, p);
+                }
+            });
+            r.addView(art, lp(Ui.dp(56), Ui.dp(56)));
+            LinearLayout col = column(c);
+            app = text(c, 10, 500, Ui.INK_FAINT);
+            title = text(c, 14, 600, Ui.INK);
+            artist = text(c, 12, 500, Ui.INK_MUTE);
+            title.setPadding(0, Ui.dp(3), 0, 0);
+            artist.setPadding(0, Ui.dp(1), 0, 0);
+            col.addView(app);
+            col.addView(title);
+            col.addView(artist);
+            progress = new Draw(c, (cv, w, ht, p) -> {
+                if (np.duration <= 0 || !np.hasMedia()) return;
+                p.setColor(0x33FFFFFF);
+                cv.drawRoundRect(0, 0, w, ht, ht / 2f, ht / 2f, p);
+                p.setColor(0xE6FFFFFF);
+                float f = Math.max(0f, Math.min(1f, np.positionNow() / (float) np.duration));
+                cv.drawRoundRect(0, 0, w * f, ht, ht / 2f, ht / 2f, p);
+            });
+            col.addView(progress, lpMargin(-1, Ui.dp(3), 0, Ui.dp(6)));
+            r.addView(col, lpMargin(0, -2, Ui.dp(12), 0));
+            ((LinearLayout.LayoutParams) col.getLayoutParams()).weight = 1f;
+            content.addView(r, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override void onShow() { np.start(); }
+
+        @Override void onHide() {
+            np.stop();
+            removeCallbacks(tick);
+        }
+
+        @Override public void onNowPlaying() {
+            refresh();
+            removeCallbacks(tick);
+            if (np.playing && shown) post(tick);
+        }
+
+        @Override void onOk() {
+            if (!np.hasMedia()) { host.say("Nothing is playing"); return; }
+            np.playPause();
+        }
+
+        @Override List<OptionsMenu.Item> options() {
+            List<OptionsMenu.Item> l = new ArrayList<>();
+            if (np.hasMedia()) {
+                l.add(new OptionsMenu.Item(np.playing ? "Pause" : "Play", np::playPause));
+                l.add(new OptionsMenu.Item("Next", np::next));
+                l.add(new OptionsMenu.Item("Previous", np::previous));
+                l.add(new OptionsMenu.Item("Open " + np.appLabel, () -> host.launchPackage(np.pkg)));
+            }
+            return l;
+        }
+
+        @Override void bind() {
+            if (!np.allowed()) {
+                app.setText("Now playing");
+                title.setText("Not allowed yet");
+                artist.setText("Needs media access");
+            } else if (!np.hasMedia()) {
+                app.setText("Now playing");
+                title.setText("Nothing playing");
+                artist.setText("Music and videos show here");
+            } else {
+                app.setText(np.appLabel + (np.playing ? "" : " · Paused"));
+                title.setText(np.title);
+                artist.setText(np.artist == null ? "" : np.artist);
+            }
+            art.invalidate();
+            progress.invalidate();
+        }
+    }
+
+    // ---------------------------------------------------------------- 3 clock
+
+    static final class ClockW extends Ticking {
+        private final Draw face;
+        private final TextView words, sub;
+
+        ClockW(Context c, Widget.Host h) {
+            super(c, "clock", h, 60_000);
+            LinearLayout r = row(c);
+            face = new Draw(c, (cv, w, ht, p) -> {
+                Calendar now = Calendar.getInstance();
+                float cx = w / 2f, cy = ht / 2f, rad = Math.min(w, ht) / 2f;
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0x1FFFFFFF);
+                cv.drawCircle(cx, cy, rad, p);
+                p.setColor(0x8CFFFFFF);
+                for (int i = 0; i < 12; i++) {
+                    double a = Math.PI * 2 * i / 12;
+                    float len = i % 3 == 0 ? rad * 0.16f : rad * 0.07f;
+                    p.setStrokeWidth(i % 3 == 0 ? Ui.dp(1.6f) : Ui.dp(1));
+                    cv.drawLine(cx + (float) Math.sin(a) * (rad - Ui.dp(4)), cy - (float) Math.cos(a) * (rad - Ui.dp(4)),
+                            cx + (float) Math.sin(a) * (rad - Ui.dp(4) - len), cy - (float) Math.cos(a) * (rad - Ui.dp(4) - len), p);
+                }
+                p.setStrokeCap(Paint.Cap.ROUND);
+                double m = now.get(Calendar.MINUTE);
+                double hr = now.get(Calendar.HOUR) + m / 60.0;
+                p.setColor(0xFFFFFFFF);
+                p.setStrokeWidth(Ui.dp(2.6f));
+                double ah = Math.PI * 2 * hr / 12;
+                cv.drawLine(cx, cy, cx + (float) Math.sin(ah) * rad * 0.5f, cy - (float) Math.cos(ah) * rad * 0.5f, p);
+                p.setStrokeWidth(Ui.dp(1.8f));
+                double am = Math.PI * 2 * m / 60;
+                cv.drawLine(cx, cy, cx + (float) Math.sin(am) * rad * 0.74f, cy - (float) Math.cos(am) * rad * 0.74f, p);
+                p.setColor(0xFFFFB86B);
+                cv.drawCircle(cx, cy, Ui.dp(2.4f), p);
+            });
+            r.addView(face, lp(Ui.dp(60), Ui.dp(60)));
+            LinearLayout col = column(c);
+            words = text(c, 14, 600, Ui.INK);
+            words.setSingleLine(false);
+            words.setMaxLines(2);
+            words.setLineSpacing(Ui.dp(2), 1f);
+            sub = text(c, 11, 500, Ui.INK_MUTE);
+            sub.setPadding(0, Ui.dp(4), 0, 0);
+            col.addView(words);
+            col.addView(sub);
+            r.addView(col, lpMargin(-1, -2, Ui.dp(14), 0));
+            content.addView(r, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override void bind() {
+            Calendar now = Calendar.getInstance();
+            words.setText(inWords(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)));
+            sub.setText(new SimpleDateFormat("EEEE", Locale.getDefault()).format(now.getTime()));
+            face.invalidate();
+        }
+
+        static String inWords(int hour, int minute) {
+            String[] n = {"twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"};
+            int m = (minute + 2) / 5 * 5, h = hour;
+            if (m == 60) { m = 0; h++; }
+            if (m == 0) return "It's " + n[h % 12] + " o'clock";
+            String[] w = {"", "five", "ten", "quarter", "twenty", "twenty-five", "half"};
+            if (m <= 30) return "It's " + w[m / 5] + " past " + n[h % 12];
+            return "It's " + w[(60 - m) / 5] + " to " + n[(h + 1) % 12];
+        }
+    }
+
+    // ---------------------------------------------------------------- 4 family note
+
+    static final class NoteW extends Widget {
+        private final TextView caption, body;
+        private long shownAt;
+
+        NoteW(Context c, Widget.Host h) {
+            super(c, "note", h);
+            LinearLayout col = column(c);
+            caption = text(c, 11, 500, Ui.INK_MUTE);
+            body = text(c, 14, 500, Ui.INK);
+            body.setSingleLine(false);
+            body.setMaxLines(3);
+            body.setLineSpacing(Ui.dp(1.5f), 1f);
+            body.setPadding(0, Ui.dp(4), 0, 0);
+            col.addView(caption);
+            col.addView(body);
+            content.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override void onStoreChanged(String what) {
+            if (!what.equals("note")) return;
+            refresh();
+        }
+
+        @Override void onOk() { host.openPhonePage(); }
+
+        @Override List<OptionsMenu.Item> options() {
+            List<OptionsMenu.Item> l = new ArrayList<>();
+            l.add(new OptionsMenu.Item("Send a note from your phone", host::openPhonePage));
+            if (!Store.notes(getContext()).isEmpty()) {
+                l.add(new OptionsMenu.Item("Clear notes", () -> Store.clearNotes(getContext())));
+            }
+            return l;
+        }
+
+        @Override void bind() {
+            List<Store.Note> notes = Store.notes(getContext());
+            if (notes.isEmpty()) {
+                caption.setText("Family note");
+                body.setText("No notes yet. Press OK to send one from a phone.");
+                body.setTextColor(Ui.INK_MUTE);
+                body.setTextSize(13);
+                shownAt = 0;
+                return;
+            }
+            Store.Note n = notes.get(0);
+            caption.setText((n.from.isEmpty() ? "Note" : n.from) + " · " + ago(n.at));
+            body.setText(n.text);
+            body.setTextColor(Ui.INK);
+            body.setTextSize(n.text.length() > 70 ? 12 : 14);
+            if (shownAt != 0 && n.at > shownAt && shown) {
+                // A new note arrived: a gentle bounce draws the eye.
+                setScaleX(1.08f);
+                setScaleY(1.08f);
+                animate().scaleX(isFocused() ? 1.045f : 1f).scaleY(isFocused() ? 1.045f : 1f)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).setDuration(520).start();
+            }
+            shownAt = n.at;
+        }
+    }
+
+    // ---------------------------------------------------------------- 5 photo frame
+
+    static final class PhotosW extends Widget {
+        private final ImageView a, b;
+        private final TextView caption, empty;
+        private final View scrim;
+        private boolean showingA, loading;
+        private int index;
+        private final Runnable next = new Runnable() {
+            @Override public void run() {
+                advance();
+                postDelayed(this, 20_000);
+            }
+        };
+
+        PhotosW(Context c, Widget.Host h) {
+            super(c, "photos", h);
+            FrameLayout frame = new FrameLayout(c);
+            frame.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dp(20)); }
+            });
+            frame.setClipToOutline(true);
+            a = new ImageView(c);
+            b = new ImageView(c);
+            a.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            b.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            b.setAlpha(0f);
+            frame.addView(a, new FrameLayout.LayoutParams(-1, -1));
+            frame.addView(b, new FrameLayout.LayoutParams(-1, -1));
+            scrim = new View(c);
+            scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0x99000000, 0}));
+            frame.addView(scrim, new FrameLayout.LayoutParams(-1, Ui.dp(40), Gravity.BOTTOM));
+            addView(frame, 1, new FrameLayout.LayoutParams(-1, -1));
+            caption = text(c, 10, 600, Ui.INK_SOFT);
+            content.addView(caption, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+            empty = text(c, 13, 500, Ui.INK_MUTE);
+            empty.setSingleLine(false);
+            empty.setMaxLines(3);
+            empty.setText("Photo frame\nNo photos yet. Press OK to send some from a phone.");
+            content.addView(empty, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+        }
+
+        @Override void onShow() {
+            removeCallbacks(next);
+            postDelayed(next, 20_000);
+        }
+
+        @Override void onHide() { removeCallbacks(next); }
+
+        @Override void onStoreChanged(String what) {
+            if (what.equals("photos")) { index = 0; refresh(); }
+        }
+
+        @Override void onOk() { host.openPhonePage(); }
+
+        @Override List<OptionsMenu.Item> options() {
+            List<OptionsMenu.Item> l = new ArrayList<>();
+            l.add(new OptionsMenu.Item("Send photos from your phone", host::openPhonePage));
+            if (PhoneServer.MyPhotos.count(getContext()) > 1) l.add(new OptionsMenu.Item("Next photo", this::advance));
+            return l;
+        }
+
+        @Override void bind() {
+            int n = PhoneServer.MyPhotos.count(getContext());
+            empty.setVisibility(n == 0 ? VISIBLE : GONE);
+            caption.setVisibility(n == 0 ? GONE : VISIBLE);
+            scrim.setVisibility(n == 0 ? GONE : VISIBLE);
+            if (n == 0) {
+                a.setImageDrawable(null);
+                b.setImageDrawable(null);
+                return;
+            }
+            caption.setText(n == 1 ? "1 photo" : n + " photos");
+            if (a.getTag() == null && b.getTag() == null) advance();
+        }
+
+        private void advance() {
+            if (loading) return;
+            final File[] all = PhoneServer.MyPhotos.list(getContext());
+            if (all.length == 0) return;
+            loading = true;
+            final File f = all[index++ % all.length];
+            final int tw = Math.max(1, getWidth()), th = Math.max(1, getHeight());
+            Store.BG.execute(() -> {
+                Bitmap bm = decode(f, Math.max(tw, Ui.dp(WIDTH_DP)), Math.max(th, Ui.dp(84)));
+                post(() -> {
+                    loading = false;
+                    if (bm != null) swap(bm);
+                });
+            });
+        }
+
+        /** Fade the new photo in over the old one; the old one is freed once it's hidden. */
+        private void swap(Bitmap bm) {
+            final ImageView in = showingA ? b : a, out = showingA ? a : b;
+            showingA = !showingA;
+            in.animate().cancel();
+            Bitmap hidden = (Bitmap) in.getTag();
+            in.setImageBitmap(bm);
+            in.setTag(bm);
+            if (hidden != null && hidden != bm) hidden.recycle();
+            in.bringToFront();
+            in.setAlpha(0f);
+            final Bitmap under = (Bitmap) out.getTag();
+            in.animate().alpha(1f).setDuration(1200).setInterpolator(Page.EASE).withEndAction(() -> {
+                if (under != null && out.getTag() == under) {
+                    out.setImageDrawable(null);
+                    out.setTag(null);
+                    under.recycle();
+                }
+            }).start();
+            scrim.bringToFront();
+        }
+
+        private static Bitmap decode(File f, int w, int h) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), o);
+            int s = 1;
+            while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = s;
+            o.inPreferredConfig = Bitmap.Config.HARDWARE;
+            return BitmapFactory.decodeFile(f.getPath(), o);
+        }
+    }
+
+    // ---------------------------------------------------------------- 6 countdown
+
+    static final class CountdownW extends Ticking {
+        private final TextView big, label, date;
+
+        CountdownW(Context c, Widget.Host h) {
+            super(c, "countdown", h, 3_600_000);
+            LinearLayout r = row(c);
+            big = text(c, 34, 300, Ui.INK);
+            r.addView(big);
+            LinearLayout col = column(c);
+            label = text(c, 13, 600, Ui.INK);
+            date = text(c, 11, 500, Ui.INK_MUTE);
+            date.setPadding(0, Ui.dp(2), 0, 0);
+            col.addView(label);
+            col.addView(date);
+            r.addView(col, lpMargin(-1, -2, Ui.dp(12), 0));
+            content.addView(r, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override void onStoreChanged(String what) { if (what.equals("countdown")) refresh(); }
+
+        @Override void onOk() { host.openPhonePage(); }
+
+        @Override void bind() {
+            String[] cd = Store.countdown(getContext());
+            if (cd == null) {
+                big.setText("—");
+                label.setText("No date set");
+                date.setText("Press OK to set one from a phone");
+                return;
+            }
+            Calendar target = Calendar.getInstance();
+            try {
+                target.setTime(new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(cd[1]));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            Calendar today = Calendar.getInstance();
+            today.set(Calendar.HOUR_OF_DAY, 0);
+            today.set(Calendar.MINUTE, 0);
+            today.set(Calendar.SECOND, 0);
+            today.set(Calendar.MILLISECOND, 0);
+            long days = Math.round((target.getTimeInMillis() - today.getTimeInMillis()) / 86_400_000.0);
+            date.setText(new SimpleDateFormat("EEE d MMMM yyyy", Locale.getDefault()).format(target.getTime()));
+            if (days > 0) {
+                big.setText(String.valueOf(days));
+                label.setText((days == 1 ? "day to " : "days to ") + cd[0]);
+            } else if (days == 0) {
+                big.setText("0");
+                label.setText("Today: " + cd[0]);
+            } else {
+                big.setText(String.valueOf(-days));
+                label.setText((days == -1 ? "day since " : "days since ") + cd[0]);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 7 sun and moon
+
+    static final class SunMoonW extends Ticking {
+        private final Draw moon;
+        private final TextView caption, phase, times;
+        private double age;
+
+        SunMoonW(Context c, Widget.Host h) {
+            super(c, "sunmoon", h, 30 * 60_000);
+            LinearLayout r = row(c);
+            moon = new Draw(c, (cv, w, ht, p) -> Sky.drawMoon(cv, w / 2f, ht / 2f, Math.min(w, ht) / 2f - Ui.dp(2), age, p));
+            r.addView(moon, lp(Ui.dp(44), Ui.dp(44)));
+            LinearLayout col = column(c);
+            caption = text(c, 11, 500, Ui.INK_MUTE);
+            phase = text(c, 13, 600, Ui.INK);
+            times = text(c, 11, 500, Ui.INK_SOFT);
+            phase.setPadding(0, Ui.dp(3), 0, 0);
+            times.setPadding(0, Ui.dp(3), 0, 0);
+            col.addView(caption);
+            col.addView(phase);
+            col.addView(times);
+            r.addView(col, lpMargin(-1, -2, Ui.dp(12), 0));
+            content.addView(r, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override void onStoreChanged(String what) { if (what.equals("city")) refresh(); }
+
+        @Override void bind() {
+            Store.City city = Store.city(getContext());
+            age = Sky.moonAge(System.currentTimeMillis());
+            caption.setText(city.name);
+            phase.setText(Sky.phaseName(age) + " · " + Math.round(Sky.illumination(age) * 100) + "%");
+            int[] sun = Sky.sunTimes(Calendar.getInstance(), city.lat, city.lon);
+            boolean is24 = DateFormat.is24HourFormat(getContext());
+            times.setText("Sunrise " + Sky.hm(sun[0], is24) + " · Set " + Sky.hm(sun[1], is24));
+            moon.invalidate();
+        }
+    }
+
+    // ---------------------------------------------------------------- 8 air quality
+
+    static final class AirW extends Widget {
+        private final TextView caption, big, word, detail;
+        private final View dot;
+        private final GradientDrawable dotBg = new GradientDrawable();
+
+        AirW(Context c, Widget.Host h) {
+            super(c, "air", h);
+            LinearLayout col = column(c);
+            caption = text(c, 11, 500, Ui.INK_MUTE);
+            col.addView(caption);
+            LinearLayout r = row(c);
+            dot = new View(c);
+            dotBg.setShape(GradientDrawable.OVAL);
+            dot.setBackground(dotBg);
+            r.addView(dot, lp(Ui.dp(10), Ui.dp(10)));
+            big = text(c, 30, 300, Ui.INK);
+            big.setPadding(Ui.dp(8), 0, Ui.dp(10), 0);
+            r.addView(big);
+            LinearLayout side = column(c);
+            word = text(c, 13, 600, Ui.INK);
+            detail = text(c, 11, 500, Ui.INK_MUTE);
+            detail.setPadding(0, Ui.dp(2), 0, 0);
+            side.addView(word);
+            side.addView(detail);
+            r.addView(side);
+            col.addView(r, lpMargin(-1, -2, 0, Ui.dp(4)));
+            content.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override void onShow() { Weather.refresh(getContext(), false); }
+
+        @Override void onStoreChanged(String what) {
+            if (what.equals("air") || what.equals("city")) refresh();
+        }
+
+        @Override void bind() {
+            Context c = getContext();
+            caption.setText("Air quality · " + Store.city(c).name);
+            Weather.Air a = Weather.cachedAir(c);
+            if (a == null) {
+                big.setText("—");
+                word.setText("Loading");
+                detail.setText("Needs the internet");
+                dotBg.setColor(0x66FFFFFF);
+                return;
+            }
+            big.setText(String.valueOf(a.aqi));
+            word.setText(Weather.aqiWord(a.aqi));
+            detail.setText("PM2.5 " + Math.round(a.pm25) + " µg/m³ · US AQI");
+            dotBg.setColor(Weather.aqiColor(a.aqi));
+        }
+    }
+
+    // ---------------------------------------------------------------- 9 world clocks
+
+    static final class WorldClocksW extends Ticking {
+        private final TextView[] city = new TextView[2], time = new TextView[2], diff = new TextView[2];
+
+        WorldClocksW(Context c, Widget.Host h) {
+            super(c, "worldclocks", h, 60_000);
+            LinearLayout r = row(c);
+            r.setGravity(Gravity.TOP);
+            for (int i = 0; i < 2; i++) {
+                LinearLayout col = column(c);
+                city[i] = text(c, 11, 500, Ui.INK_MUTE);
+                time[i] = text(c, 22, 300, Ui.INK);
+                diff[i] = text(c, 10, 500, Ui.INK_FAINT);
+                time[i].setPadding(0, Ui.dp(3), 0, Ui.dp(2));
+                col.addView(city[i]);
+                col.addView(time[i]);
+                col.addView(diff[i]);
+                r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+            }
+            content.addView(r, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override void onStoreChanged(String what) { if (what.equals("clocks")) refresh(); }
+
+        @Override List<OptionsMenu.Item> options() {
+            List<OptionsMenu.Item> l = new ArrayList<>();
+            l.add(new OptionsMenu.Item("Choose cities", host::openPhonePage));
+            return l;
+        }
+
+        @Override void bind() {
+            String[] zones = Store.worldClocks(getContext());
+            long now = System.currentTimeMillis();
+            TimeZone here = TimeZone.getDefault();
+            Calendar local = Calendar.getInstance();
+            boolean is24 = DateFormat.is24HourFormat(getContext());
+            for (int i = 0; i < 2; i++) {
+                TimeZone tz = TimeZone.getTimeZone(zones[i]);
+                city[i].setText(cityName(zones[i]));
+                SimpleDateFormat f = new SimpleDateFormat(is24 ? "H:mm" : "h:mm a", Locale.getDefault());
+                f.setTimeZone(tz);
+                time[i].setText(f.format(now));
+                int mins = (tz.getOffset(now) - here.getOffset(now)) / 60_000;
+                Calendar there = Calendar.getInstance(tz);
+                int dayDiff = there.get(Calendar.DAY_OF_YEAR) - local.get(Calendar.DAY_OF_YEAR);
+                if (Math.abs(dayDiff) > 1) dayDiff = -Integer.signum(dayDiff);   // across new year
+                String day = dayDiff == 0 ? "Today" : dayDiff > 0 ? "Tomorrow" : "Yesterday";
+                String off = mins == 0 ? "same time" : (mins > 0 ? "+" : "−") + Math.abs(mins / 60)
+                        + (mins % 60 != 0 ? ":" + String.format(Locale.ROOT, "%02d", Math.abs(mins % 60)) : "") + " h";
+                diff[i].setText(day + ", " + off);
+            }
+        }
+
+        static String cityName(String zone) {
+            Map<String, String> names = new java.util.HashMap<>();
+            names.put("Asia/Kolkata", "Delhi");
+            names.put("Asia/Qatar", "Doha");
+            names.put("America/Argentina/Buenos_Aires", "Buenos Aires");
+            names.put("America/Sao_Paulo", "São Paulo");
+            if (names.containsKey(zone)) return names.get(zone);
+            return zone.substring(zone.lastIndexOf('/') + 1).replace('_', ' ');
+        }
+    }
+
+    // ---------------------------------------------------------------- 10 TV status
+
+    static final class StatusW extends Ticking {
+        private final TextView[] values = new TextView[4];
+
+        StatusW(Context c, Widget.Host h) {
+            super(c, "status", h, 30_000);
+            String[] labels = {"Memory", "Storage", "Network", "Bluetooth"};
+            LinearLayout col = column(c);
+            for (int rr = 0; rr < 2; rr++) {
+                LinearLayout r = row(c);
+                r.setGravity(Gravity.TOP);
+                for (int cc = 0; cc < 2; cc++) {
+                    int i = rr * 2 + cc;
+                    LinearLayout cell = column(c);
+                    TextView l = text(c, 10, 500, Ui.INK_FAINT);
+                    l.setText(labels[i]);
+                    values[i] = text(c, 13, 600, Ui.INK);
+                    values[i].setPadding(0, Ui.dp(1), 0, 0);
+                    cell.addView(l);
+                    cell.addView(values[i]);
+                    r.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
+                }
+                col.addView(r, lpMargin(-1, -2, 0, rr == 0 ? 0 : Ui.dp(8)));
+            }
+            content.addView(col, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+        }
+
+        @Override void bind() {
+            Context c = getContext();
+            ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            values[0].setText(Math.round(mi.availMem * 100.0 / mi.totalMem) + "% free");
+            StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+            values[1].setText(String.format(Locale.getDefault(), "%.1f GB free", fs.getAvailableBytes() / 1e9));
+            values[2].setText(network(c));
+            values[3].setText(bluetooth(c));
+        }
+
+        @SuppressWarnings("deprecation")
+        private static String network(Context c) {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+                NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+                if (nc == null) return "Offline";
+                if (nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
+                if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    WifiManager wm = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                    int rssi = wm.getConnectionInfo().getRssi();
+                    String q = rssi >= -55 ? "Excellent" : rssi >= -67 ? "Good" : rssi >= -75 ? "Fair" : "Weak";
+                    return "Wi-Fi · " + q;
+                }
+                return "Online";
+            } catch (Exception e) {
+                return "—";
+            }
+        }
+
+        private static String bluetooth(Context c) {
+            try {
+                BluetoothManager bm = (BluetoothManager) c.getSystemService(Context.BLUETOOTH_SERVICE);
+                BluetoothAdapter ad = bm == null ? null : bm.getAdapter();
+                if (ad == null) return "None";
+                if (!ad.isEnabled()) return "Off";
+                boolean audio = ad.getProfileConnectionState(BluetoothProfile.A2DP) == BluetoothProfile.STATE_CONNECTED
+                        || ad.getProfileConnectionState(BluetoothProfile.HEADSET) == BluetoothProfile.STATE_CONNECTED;
+                if (audio) return "Audio connected";
+                int paired = ad.getBondedDevices().size();
+                return paired == 0 ? "On" : paired + " paired";
+            } catch (SecurityException e) {
+                return "On";
+            } catch (Exception e) {
+                return "—";
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 11 quote of the day
+
+    static final class QuoteW extends Ticking {
+        private static final String[][] QUOTES = {
+                {"Well begun is half done.", "Aristotle"},
+                {"The journey of a thousand miles begins with one step.", "Lao Tzu"},
+                {"It does not matter how slowly you go as long as you do not stop.", "Confucius"},
+                {"We suffer more often in imagination than in reality.", "Seneca"},
+                {"The best way out is always through.", "Robert Frost"},
+                {"Nothing is softer or more flexible than water, yet nothing can resist it.", "Lao Tzu"},
+                {"Very little is needed to make a happy life.", "Marcus Aurelius"},
+                {"Luck is what happens when preparation meets opportunity.", "Seneca"},
+                {"Do what you can, with what you have, where you are.", "Theodore Roosevelt"},
+                {"Simplicity is the ultimate sophistication.", "Leonardo da Vinci"},
+                {"Dwell on the beauty of life. Watch the stars.", "Marcus Aurelius"},
+                {"What we think, we become.", "The Buddha"},
+                {"Adopt the pace of nature: her secret is patience.", "Ralph Waldo Emerson"},
+                {"An early-morning walk is a blessing for the whole day.", "Henry David Thoreau"},
+                {"Little by little, one travels far.", "Spanish proverb"},
+                {"The secret of getting ahead is getting started.", "Mark Twain"},
+                {"Energy and persistence conquer all things.", "Benjamin Franklin"},
+                {"Where there is love there is life.", "Mahatma Gandhi"},
+                {"Be kind, for everyone you meet is fighting a hard battle.", "Ian Maclaren"},
+                {"In the middle of difficulty lies opportunity.", "Albert Einstein"},
+                {"The mind is everything. What you think you become.", "The Buddha"},
+                {"Knowing yourself is the beginning of all wisdom.", "Aristotle"},
+                {"He who has a why to live can bear almost any how.", "Friedrich Nietzsche"},
+                {"No man ever steps in the same river twice.", "Heraclitus"},
+                {"Happiness depends upon ourselves.", "Aristotle"},
+                {"Patience is bitter, but its fruit is sweet.", "Jean-Jacques Rousseau"},
+                {"Whatever you are, be a good one.", "Abraham Lincoln"},
+                {"Wherever you go, go with all your heart.", "Confucius"},
+                {"The quieter you become, the more you can hear.", "Rumi"},
+                {"What you seek is seeking you.", "Rumi"},
+                {"Live as if you were to die tomorrow. Learn as if you were to live forever.", "Mahatma Gandhi"},
+                {"A smooth sea never made a skilled sailor.", "English proverb"},
+                {"The best time to plant a tree was twenty years ago. The second best time is now.", "Proverb"},
+                {"Not all those who wander are lost.", "J. R. R. Tolkien"},
+                {"Life is really simple, but we insist on making it complicated.", "Confucius"},
+                {"To know what you know and what you do not know, that is true knowledge.", "Confucius"},
+                {"Time you enjoy wasting is not wasted time.", "Marthe Troly-Curtin"},
+                {"The obstacle is the path.", "Zen proverb"},
+                {"Act as if what you do makes a difference. It does.", "William James"},
+                {"Keep your face always toward the sunshine.", "Walt Whitman"},
+        };
+        private final TextView quote, who;
+
+        QuoteW(Context c, Widget.Host h) {
+            super(c, "quote", h, 3_600_000);
+            LinearLayout col = column(c);
+            quote = text(c, 13, 500, Ui.INK);
+            quote.setSingleLine(false);
+            quote.setMaxLines(3);
+            quote.setLineSpacing(Ui.dp(1.5f), 1f);
+            who = text(c, 11, 500, Ui.INK_MUTE);
+            who.setPadding(0, Ui.dp(4), 0, 0);
+            col.addView(quote);
+            col.addView(who);
+            content.addView(col, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+        }
+
+        @Override void bind() {
+            Calendar now = Calendar.getInstance();
+            int i = (now.get(Calendar.YEAR) * 366 + now.get(Calendar.DAY_OF_YEAR)) % QUOTES.length;
+            quote.setText("“" + QUOTES[i][0] + "”");
+            quote.setTextSize(QUOTES[i][0].length() > 60 ? 12 : 13);
+            who.setText(QUOTES[i][1]);
+        }
+    }
+
+    // ---------------------------------------------------------------- 12 screen time
+
+    static final class ScreenTimeW extends Ticking {
+        private final TextView big, top;
+        private String bigText = "—", topText = "Working it out";
+
+        ScreenTimeW(Context c, Widget.Host h) {
+            super(c, "screentime", h, 5 * 60_000);
+            LinearLayout col = column(c);
+            TextView caption = text(c, 11, 500, Ui.INK_MUTE);
+            caption.setText("Screen time today");
+            big = text(c, 24, 300, Ui.INK);
+            big.setPadding(0, Ui.dp(2), 0, Ui.dp(2));
+            top = text(c, 11, 500, Ui.INK_SOFT);
+            col.addView(caption);
+            col.addView(big);
+            col.addView(top);
+            content.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        @Override void bind() {
+            big.setText(bigText);
+            top.setText(topText);
+            final Context c = getContext().getApplicationContext();
+            Store.BG.execute(() -> {
+                String[] r = compute(c);
+                post(() -> {
+                    bigText = r[0];
+                    topText = r[1];
+                    big.setText(bigText);
+                    top.setText(topText);
+                });
+            });
+        }
+
+        private static String[] compute(Context c) {
+            try {
+                UsageStatsManager um = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
+                Calendar start = Calendar.getInstance();
+                start.set(Calendar.HOUR_OF_DAY, 0);
+                start.set(Calendar.MINUTE, 0);
+                start.set(Calendar.SECOND, 0);
+                long now = System.currentTimeMillis();
+                // Count from the app open and close events since midnight (Android's daily totals
+                // don't start at midnight).
+                UsageEvents ev = um.queryEvents(start.getTimeInMillis(), now);
+                if (ev == null) return new String[]{"—", "Needs usage access"};
+                Map<String, Long> open = new HashMap<>(), time = new HashMap<>();
+                UsageEvents.Event e = new UsageEvents.Event();
+                while (ev.hasNextEvent()) {
+                    ev.getNextEvent(e);
+                    int t = e.getEventType();
+                    String p = e.getPackageName();
+                    if (t == UsageEvents.Event.ACTIVITY_RESUMED) {
+                        if (!open.containsKey(p)) open.put(p, e.getTimeStamp());
+                    } else if (t == UsageEvents.Event.ACTIVITY_PAUSED || t == UsageEvents.Event.ACTIVITY_STOPPED) {
+                        Long s0 = open.remove(p);
+                        if (s0 != null) time.put(p, (time.containsKey(p) ? time.get(p) : 0L) + e.getTimeStamp() - s0);
+                    } else if (t == UsageEvents.Event.SCREEN_NON_INTERACTIVE || t == UsageEvents.Event.DEVICE_SHUTDOWN) {
+                        for (Map.Entry<String, Long> o : open.entrySet()) {
+                            String k = o.getKey();
+                            time.put(k, (time.containsKey(k) ? time.get(k) : 0L) + e.getTimeStamp() - o.getValue());
+                        }
+                        open.clear();
+                    }
+                }
+                for (Map.Entry<String, Long> o : open.entrySet()) {
+                    String k = o.getKey();
+                    time.put(k, (time.containsKey(k) ? time.get(k) : 0L) + now - o.getValue());
+                }
+                PackageManager pm = c.getPackageManager();
+                final List<Map.Entry<String, Long>> list = new ArrayList<>();
+                long total = 0;
+                for (Map.Entry<String, Long> en : time.entrySet()) {
+                    String p = en.getKey();
+                    if (p.equals(c.getPackageName()) || p.startsWith("com.android") || p.startsWith("android")
+                            || p.startsWith("com.tcl.") && !p.equals("com.tcl.tv")) continue;
+                    if (pm.getLeanbackLaunchIntentForPackage(p) == null && pm.getLaunchIntentForPackage(p) == null && !p.equals("com.tcl.tv")) continue;
+                    if (en.getValue() < 60_000) continue;
+                    list.add(en);
+                    total += en.getValue();
+                }
+                Collections.sort(list, (a, b) -> Long.compare(b.getValue(), a.getValue()));
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < Math.min(2, list.size()); i++) {
+                    String p = list.get(i).getKey();
+                    String label;
+                    try {
+                        label = p.equals("com.tcl.tv") ? "TV inputs" : pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString();
+                    } catch (Exception notFound) {
+                        label = p;
+                    }
+                    if (sb.length() > 0) sb.append("  ·  ");
+                    sb.append(label).append(' ').append(duration(list.get(i).getValue()));
+                }
+                return new String[]{total < 60_000 ? "0 m" : duration(total), sb.length() == 0 ? "Nothing watched yet" : sb.toString()};
+            } catch (Exception e) {
+                return new String[]{"—", "Not available"};
+            }
+        }
+    }
+}
