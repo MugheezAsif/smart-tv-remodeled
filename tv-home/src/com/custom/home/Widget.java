@@ -3,7 +3,6 @@ package com.custom.home;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -40,7 +39,7 @@ abstract class Widget extends FrameLayout {
     final Host host;
     final FrameLayout content;
     private final TextView broken;
-    private final GradientDrawable ring = new GradientDrawable();
+    private final FocusGlow ring = new FocusGlow(Ui.dp(15.4f));
     private float focus;
     boolean shown;
 
@@ -51,6 +50,7 @@ abstract class Widget extends FrameLayout {
         setFocusable(true);
         setClickable(true);
         setClipChildren(false);
+        setClipToPadding(false);
         addView(new GlassView(c, Ui.dp(15.4f), GlassView.DARK), new LayoutParams(-1, -1));
         content = new FrameLayout(c);
         content.setPadding(Ui.dp(13.4f), Ui.dp(11.5f), Ui.dp(13.4f), Ui.dp(11.5f));
@@ -60,9 +60,6 @@ abstract class Widget extends FrameLayout {
         broken.setGravity(Gravity.CENTER);
         broken.setVisibility(GONE);
         addView(broken, new LayoutParams(-1, -1));
-        ring.setCornerRadius(Ui.dp(15.4f));
-        ring.setStroke(Ui.dp(2), 0xFFFFFFFF);
-        ring.setColor(0);
         ring.setAlpha(0);
         setForeground(ring);
         // Drawn once into a GPU texture and reused every frame until the card's content changes.
@@ -154,6 +151,52 @@ abstract class Widget extends FrameLayout {
         // Liquid glass is see-through: a soft dark halo keeps white text readable (as in the example).
         if (Ui.glassMode == 3) t.setShadowLayer(Ui.dp(3), 0, 0, 0x99000000);
         return t;
+    }
+
+    /**
+     * The selected card's edge: a crisp bright line with light glowing inward from it, like the
+     * rim of lit glass. Drawn entirely inside the card, so no container can cut it off.
+     */
+    static final class FocusGlow extends android.graphics.drawable.Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF e = new android.graphics.RectF();
+        private final float radius;
+        private int alpha;
+
+        FocusGlow(float radius) {
+            this.radius = radius;
+            p.setStyle(Paint.Style.STROKE);
+        }
+
+        @Override public void draw(Canvas c) {
+            if (alpha == 0) return;
+            float dp = Ui.density, reach = 8f * dp, step = Math.max(1f, 0.75f * dp);
+            p.setStrokeWidth(step);
+            for (float in = step / 2f; in < reach; in += step) {
+                float t = 1f - in / reach;
+                p.setColor(Ui.withAlpha(0xFFFFFF, Math.round(alpha * 0.32f * t * t)));
+                e.set(getBounds());
+                e.inset(in, in);
+                float rr = Math.max(0f, radius - in);
+                c.drawRoundRect(e, rr, rr, p);
+            }
+            float edge = 1.6f * dp;
+            p.setStrokeWidth(edge);
+            p.setColor(Ui.withAlpha(0xFFFFFF, Math.round(alpha * 0.95f)));
+            e.set(getBounds());
+            e.inset(edge / 2f, edge / 2f);
+            c.drawRoundRect(e, radius - edge / 2f, radius - edge / 2f, p);
+        }
+
+        @Override public void setAlpha(int a) {
+            if (a == alpha) return;
+            alpha = a;
+            invalidateSelf();
+        }
+
+        @Override public int getAlpha() { return alpha; }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** A view that paints itself with a lambda (icons, moon, clock face). */

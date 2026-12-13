@@ -14,6 +14,9 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.RadialGradient;
+import android.graphics.Path;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
@@ -173,10 +176,13 @@ final class Widgets {
     // ---------------------------------------------------------------- 1 weather
 
     static final class WeatherW extends Widget {
-        private final TextView caption, temp, desc, range;
-        private final Draw icon;
-        private final LinearLayout days;
+        private final TextView city, temp, desc, range;
+        private final Draw icon, sky;
+        private final LinearLayout hours;
         private int iconKind = Sky.CLOUD;
+        private boolean daytime = true;
+        private final Paint skyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF skyRect = new RectF();
         private final Runnable poll = new Runnable() {
             @Override public void run() {
                 Weather.refresh(getContext(), false);
@@ -186,29 +192,51 @@ final class Widgets {
 
         WeatherW(Context c, Widget.Host h) {
             super(c, "weather", h);
+            // The sky of the current conditions, between the glass and the writing. It stays
+            // see-through so each glass style still shows (least of all in Solid).
+            sky = new Draw(c, (cv, w, ht, p) -> paintSky(cv, w, ht));
+            addView(sky, 1, new LayoutParams(-1, -1));
+
             LinearLayout col = column(c);
-            caption = text(c, 11, 500, Ui.INK_MUTE);
-            col.addView(caption);
-            LinearLayout top = row(c);
+            FrameLayout top = new FrameLayout(c);
+
+            LinearLayout left = column(c);
+            city = text(c, 12.5f, 600, Ui.INK);
+            city.setMaxWidth(Widget.wd(130));
+            left.addView(city);
+            temp = text(c, 44, 200, Ui.INK);
+            temp.setIncludeFontPadding(false);
+            left.addView(temp, lpMargin(-2, -2, -Widget.wd(2), Widget.wd(4)));
+            top.addView(left, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.TOP));
+
+            LinearLayout right = column(c);
+            right.setGravity(Gravity.END);
             icon = new Draw(c, (cv, w, ht, p) -> Sky.drawWeather(cv, iconKind, 0, 0, Math.min(w, ht), p));
-            top.addView(icon, lp(Widget.wd(38), Widget.wd(38)));
-            temp = text(c, 30, 300, Ui.INK);
-            temp.setPadding(Widget.wd(8), 0, Widget.wd(10), 0);
-            top.addView(temp);
-            LinearLayout side = column(c);
-            desc = text(c, 12, 600, Ui.INK);
-            range = text(c, 11, 500, Ui.INK_MUTE);
-            range.setPadding(0, Widget.wd(2), 0, 0);
-            side.addView(desc);
-            side.addView(range);
-            top.addView(side, new LinearLayout.LayoutParams(0, -2, 1f));
-            col.addView(top, lpMargin(-1, -2, 0, Widget.wd(4)));
-            days = row(c);
-            col.addView(days, lpMargin(-1, -2, 0, Widget.wd(6)));
+            right.addView(icon, endAligned(Widget.wd(34), Widget.wd(34), 0));
+            desc = text(c, 11.5f, 600, Ui.INK);
+            desc.setMaxWidth(Widget.wd(110));
+            right.addView(desc, endAligned(-2, -2, Widget.wd(5)));
+            range = text(c, 10.5f, 500, Ui.INK_SOFT);
+            right.addView(range, endAligned(-2, -2, Widget.wd(1)));
+            top.addView(right, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.TOP));
+            col.addView(top, lp(-1, -2));
+
+            View line = new View(c);
+            line.setBackgroundColor(0x33FFFFFF);
+            col.addView(line, lpMargin(-1, Math.max(1, Ui.dp(0.6f)), 0, Widget.wd(9)));
+            hours = row(c);
+            col.addView(hours, lpMargin(-1, -2, 0, Widget.wd(8)));
             content.addView(col, new FrameLayout.LayoutParams(-1, -1));
         }
 
-        @Override float heightDp() { return 108; }
+        private static LinearLayout.LayoutParams endAligned(int w, int h, int top) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, h);
+            p.gravity = Gravity.END;
+            p.topMargin = top;
+            return p;
+        }
+
+        @Override float heightDp() { return 162; }
 
         @Override void onShow() {
             removeCallbacks(poll);
@@ -229,43 +257,121 @@ final class Widgets {
             return l;
         }
 
+        /** Top and bottom colours of the sky for these conditions. */
+        private int[] skyColours() {
+            boolean d = daytime;
+            switch (iconKind) {
+                case Sky.SUN:    return new int[]{0xFF2C78D4, 0xFF67AEEC};
+                case Sky.MOON:   return new int[]{0xFF0D1736, 0xFF2A3B66};
+                case Sky.PARTLY: return d ? new int[]{0xFF4A77A8, 0xFF8EADCB} : new int[]{0xFF19233F, 0xFF3A4762};
+                case Sky.FOG:    return d ? new int[]{0xFF6E7A86, 0xFFA4ADB6} : new int[]{0xFF2A3036, 0xFF4B535B};
+                case Sky.RAIN:   return d ? new int[]{0xFF384B63, 0xFF62768C} : new int[]{0xFF1B2433, 0xFF36445A};
+                case Sky.SNOW:   return d ? new int[]{0xFF7A8EA5, 0xFFB9C6D4} : new int[]{0xFF384457, 0xFF5F6C80};
+                case Sky.STORM:  return d ? new int[]{0xFF2A2C47, 0xFF4B4D6C} : new int[]{0xFF15162A, 0xFF30324D};
+                default:         return d ? new int[]{0xFF5B6C81, 0xFF909EAF} : new int[]{0xFF212935, 0xFF3D4757};
+            }
+        }
+
+        private void paintSky(Canvas cv, int w, int h) {
+            if (w <= 0 || h <= 0) return;
+            // How much of the sky shows: liquid glass stays clearest, solid is fully coloured.
+            int alpha = Ui.glassMode == 3 ? 150 : Ui.glassMode == 2 ? 255 : Ui.glassMode == 1 ? 165 : 185;
+            int[] sk = skyColours();
+            float r = Ui.dp(15.4f);
+            skyRect.set(0, 0, w, h);
+            skyPaint.setShader(new LinearGradient(0, 0, 0, h, sk[0], sk[1], Shader.TileMode.CLAMP));
+            skyPaint.setAlpha(alpha);
+            cv.drawRoundRect(skyRect, r, r, skyPaint);
+            // A soft glow from the sun or moon, up behind the icon.
+            if (iconKind == Sky.SUN || iconKind == Sky.MOON || iconKind == Sky.PARTLY) {
+                int glow = iconKind == Sky.MOON || !daytime ? 0x40B8C8FF : 0x66FFE7A8;
+                float cx = w - Widget.wd(30), cy = Widget.wd(26), rad = w * 0.55f;
+                skyPaint.setShader(new RadialGradient(cx, cy, rad, glow, 0x00FFFFFF, Shader.TileMode.CLAMP));
+                skyPaint.setAlpha(255);
+                cv.save();
+                Path clip = new Path();
+                clip.addRoundRect(skyRect, r, r, Path.Direction.CW);
+                cv.clipPath(clip);
+                cv.drawCircle(cx, cy, rad, skyPaint);
+                cv.restore();
+            }
+            skyPaint.setShader(null);
+        }
+
         @Override void bind() {
             Context c = getContext();
-            Store.City city = Store.city(c);
+            Store.City place = Store.city(c);
             Weather.Now n = Weather.cached(c);
             if (n == null) {
-                caption.setText(city.name);
+                city.setText(place.name);
                 temp.setText("—");
-                desc.setText("Loading weather");
+                desc.setText("Loading");
                 range.setText("Needs the internet");
                 iconKind = Sky.CLOUD;
+                daytime = true;
                 icon.invalidate();
-                days.removeAllViews();
+                sky.invalidate();
+                hours.removeAllViews();
                 return;
             }
             long age = System.currentTimeMillis() - n.fetched;
-            caption.setText(age > 2 * 3_600_000L ? city.name + " · updated " + ago(n.fetched) : city.name);
+            city.setText(place.name);
             temp.setText(Weather.deg(n.temp));
-            desc.setText(Weather.describe(n.code));
-            range.setText(n.max.length > 0 ? "H " + Weather.deg(n.max[0]) + "  L " + Weather.deg(n.min[0]) : "Feels " + Weather.deg(n.feels));
+            desc.setText(age > 2 * 3_600_000L ? "Updated " + ago(n.fetched) : Weather.describe(n.code));
+            range.setText(n.max.length > 0 ? "H " + Weather.deg(n.max[0]) + "   L " + Weather.deg(n.min[0])
+                    : "Feels " + Weather.deg(n.feels));
             iconKind = Sky.iconFor(n.code, n.day);
+            daytime = n.day;
             icon.invalidate();
-            days.removeAllViews();
-            SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
-            SimpleDateFormat out = new SimpleDateFormat("EEE", Locale.getDefault());
-            for (int i = 1; i < Math.min(4, n.days.length); i++) {
-                LinearLayout d = row(c);
-                TextView name = text(c, 10, 500, Ui.INK_FAINT);
-                try { name.setText(out.format(in.parse(n.days[i]))); } catch (Exception e) { name.setText(""); }
-                final int code = n.codes[i];
-                Draw ic = new Draw(c, (cv, w, ht, p) -> Sky.drawWeather(cv, Sky.iconFor(code, true), 0, 0, Math.min(w, ht), p));
-                TextView hi = text(c, 10, 600, Ui.INK_SOFT);
-                hi.setText(Weather.deg(n.max[i]));
-                d.addView(name);
-                d.addView(ic, lpMargin(Widget.wd(14), Widget.wd(14), Widget.wd(5), 0));
-                d.addView(hi, lpMargin(-2, -2, Widget.wd(4), 0));
-                days.addView(d, new LinearLayout.LayoutParams(0, -2, 1f));
+            sky.invalidate();
+            hours.removeAllViews();
+            if (n.hours.length > 1) {
+                // The next hours, as on a phone's weather widget. "Now" only while the reading is fresh.
+                boolean h24 = android.text.format.DateFormat.is24HourFormat(c);
+                for (int i = 0; i < Math.min(5, n.hours.length); i++) {
+                    String label;
+                    if (i == 0 && age < 90 * 60_000L) label = "Now";
+                    else label = hourLabel(n.hours[i], h24);
+                    addSlot(label, Sky.iconFor(n.hourCodes[i], n.hourDay[i]), n.hourTemps[i], i == 0);
+                }
+            } else {
+                // An older cached reading without hours: the next days instead.
+                SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
+                SimpleDateFormat out = new SimpleDateFormat("EEE", Locale.getDefault());
+                for (int i = 1; i < Math.min(5, n.days.length); i++) {
+                    String label;
+                    try { label = out.format(in.parse(n.days[i])); } catch (Exception e) { label = ""; }
+                    addSlot(label, Sky.iconFor(n.codes[i], true), n.max[i], false);
+                }
             }
+        }
+
+        private static String hourLabel(String hh, boolean h24) {
+            try {
+                int v = Integer.parseInt(hh);
+                if (h24) return hh;
+                int x = v % 12 == 0 ? 12 : v % 12;
+                return x + (v < 12 ? "AM" : "PM");
+            } catch (Exception e) {
+                return hh;
+            }
+        }
+
+        private void addSlot(String label, final int kind, double t, boolean first) {
+            Context c = getContext();
+            LinearLayout s = column(c);
+            s.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView name = text(c, 9.5f, 600, first ? Ui.INK : Ui.INK_MUTE);
+            name.setGravity(Gravity.CENTER);
+            name.setText(label);
+            s.addView(name);
+            Draw ic = new Draw(c, (cv, w, ht, p) -> Sky.drawWeather(cv, kind, (w - Math.min(w, ht)) / 2f, 0, Math.min(w, ht), p));
+            s.addView(ic, lpMargin(-1, Widget.wd(15), 0, Widget.wd(4)));
+            TextView v = text(c, 11, 600, Ui.INK);
+            v.setGravity(Gravity.CENTER);
+            v.setText(Weather.deg(t));
+            s.addView(v, lpMargin(-2, -2, 0, Widget.wd(4)));
+            hours.addView(s, new LinearLayout.LayoutParams(0, -2, 1f));
         }
     }
 

@@ -321,9 +321,17 @@ public class GlassView extends FrameLayout {
         b.addRoundRect(new RectF(o, o, w + o, h + o), r, r, android.graphics.Path.Direction.CW);
         a.op(b, android.graphics.Path.Op.DIFFERENCE);
         highlight = a;
+        // The light also catches the opposite (bottom and right) inner edge, more faintly.
+        android.graphics.Path a2 = new android.graphics.Path(), b2 = new android.graphics.Path();
+        a2.addRoundRect(new RectF(0, 0, w, h), r, r, android.graphics.Path.Direction.CW);
+        b2.addRoundRect(new RectF(-o, -o, w - o, h - o), r, r, android.graphics.Path.Direction.CW);
+        a2.op(b2, android.graphics.Path.Op.DIFFERENCE);
+        backlight = a2;
+        liquidSheen = new LinearGradient(0, 0, 0, h * 0.55f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
     }
 
-    private android.graphics.Path highlight;
+    private android.graphics.Path highlight, backlight;
+    private LinearGradient liquidSheen;
 
     private void drawLiquid(Canvas c) {
         int w = getWidth(), h = getHeight();
@@ -356,9 +364,16 @@ public class GlassView extends FrameLayout {
         // Overlay: the example's 25 % white. Panels with text get a little shade under it
         // so white writing still reads; full-screen pages much more.
         if (style == DEEP) { flat.setColor(0x9E080A10); c.drawRect(rect, flat); }
-        else if (style == DARK) { flat.setColor(0x33000000); c.drawRect(rect, flat); }
-        flat.setColor(style == DEEP ? 0x14FFFFFF : style == DARK ? 0x2EFFFFFF : 0x40FFFFFF);
+        else if (style == DARK) { flat.setColor(0x24000000); c.drawRect(rect, flat); }
+        flat.setColor(style == DEEP ? 0x14FFFFFF : style == DARK ? 0x14FFFFFF : 0x40FFFFFF);
         c.drawRect(rect, flat);
+        // Glossy top: light falling on the upper half of the glass, as on a real lens.
+        if (style != DEEP && liquidSheen != null) {
+            flat.setColor(0xFFFFFFFF);
+            flat.setShader(liquidSheen);
+            c.drawRect(rect, flat);
+            flat.setShader(null);
+        }
 
         // Specular, as in the example: inset 0 0 5px white 75 % (a soft glow all round the inner
         // edge, drawn as fading rings), then inset 1px 1px 0 white 75 % (the crisp top-left line).
@@ -382,6 +397,10 @@ public class GlassView extends FrameLayout {
         flat.setStyle(Paint.Style.FILL);
         flat.setColor(Ui.withAlpha(0xFFFFFF, Math.round(0xBF * k)));
         if (highlight != null) c.drawPath(highlight, flat);
+        if (backlight != null && style != DEEP) {
+            flat.setColor(Ui.withAlpha(0xFFFFFF, Math.round(0x59 * k)));
+            c.drawPath(backlight, flat);
+        }
         c.restore();
     }
 

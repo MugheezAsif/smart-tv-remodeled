@@ -24,6 +24,13 @@ final class Weather {
         double[] max = new double[0], min = new double[0];
         int[] codes = new int[0];
         String[] days = new String[0];
+        /** Next few hours, starting with the current one ("Now"). Empty for an old cached reading. */
+        String[] hours = new String[0];
+        double[] hourTemps = new double[0];
+        int[] hourCodes = new int[0];
+        boolean[] hourDay = new boolean[0];
+        int humidity = -1;
+        double wind = -1;
     }
 
     static final class Air {
@@ -70,7 +77,8 @@ final class Weather {
                 try {
                     JSONObject o = Store.getJson(String.format(Locale.ROOT,
                             "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f"
-                                    + "&current=temperature_2m,weather_code,is_day,apparent_temperature"
+                                    + "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m"
+                                    + "&hourly=temperature_2m,weather_code,is_day"
                                     + "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5",
                             city.lat, city.lon));
                     o.put("_fetched", System.currentTimeMillis());
@@ -113,6 +121,31 @@ final class Weather {
         n.code = cur.getInt("weather_code");
         n.day = cur.optInt("is_day", 1) == 1;
         n.fetched = o.optLong("_fetched");
+        n.humidity = cur.optInt("relative_humidity_2m", -1);
+        n.wind = cur.optDouble("wind_speed_10m", -1);
+        JSONObject hr = o.optJSONObject("hourly");
+        String now = cur.optString("time", "");
+        if (hr != null && now.length() >= 13) {
+            JSONArray ht = hr.getJSONArray("time"), tt = hr.getJSONArray("temperature_2m"), hc = hr.getJSONArray("weather_code");
+            JSONArray hd = hr.optJSONArray("is_day");
+            String hour = now.substring(0, 13);          // "2026-12-13T20"
+            int start = -1;
+            for (int i = 0; i < ht.length(); i++) if (ht.getString(i).startsWith(hour)) { start = i; break; }
+            if (start >= 0) {
+                int len = Math.min(6, ht.length() - start);
+                n.hours = new String[len];
+                n.hourTemps = new double[len];
+                n.hourCodes = new int[len];
+                n.hourDay = new boolean[len];
+                for (int k = 0; k < len; k++) {
+                    String t = ht.getString(start + k);
+                    n.hours[k] = t.length() >= 16 ? t.substring(11, 13) : "";
+                    n.hourTemps[k] = tt.getDouble(start + k);
+                    n.hourCodes[k] = hc.getInt(start + k);
+                    n.hourDay[k] = hd == null || hd.optInt(start + k, 1) == 1;
+                }
+            }
+        }
         JSONObject d = o.optJSONObject("daily");
         if (d != null) {
             JSONArray mx = d.getJSONArray("temperature_2m_max"), mn = d.getJSONArray("temperature_2m_min");
