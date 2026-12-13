@@ -32,3 +32,6 @@ adb shell appops set com.custom.home WRITE_SETTINGS default
 
 # TV key clicks are switched off while Home's own sounds are on (added 2026-12-12)
 adb shell settings put system sound_effects_enabled 1
+
+# Every app kept in the 100/120 Hz mode group so returning to Home doesn't blank the screen (added 2026-12-13)
+adb shell settings delete system min_refresh_rate

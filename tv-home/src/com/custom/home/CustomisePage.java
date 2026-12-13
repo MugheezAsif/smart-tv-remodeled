@@ -218,6 +218,7 @@ final class CustomisePage extends Page {
 
         FrameLayout frame = new FrameLayout(c);
         frame.setClipChildren(false);
+        frame.setClipToPadding(false);
         content.addView(frame, new LinearLayout.LayoutParams(-1, -1));
 
         // Left: the glass panel with the groups.
@@ -267,6 +268,7 @@ final class CustomisePage extends Page {
         LinearLayout below = new NoOverlap(c);
         below.setOrientation(LinearLayout.VERTICAL);
         below.setClipChildren(false);
+        below.setClipToPadding(false);
         LinearLayout head = new NoOverlap(c);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.BOTTOM);

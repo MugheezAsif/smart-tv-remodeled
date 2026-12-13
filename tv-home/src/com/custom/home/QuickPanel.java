@@ -307,6 +307,7 @@ final class QuickPanel extends FrameLayout {
         col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setClipChildren(false);
+        col.setClipToPadding(false);
         col.setPadding(Ui.dp(PAD), Ui.dp(30), Ui.dp(PAD), Ui.dp(24));
         scroll.addView(col, new LayoutParams(-1, -2));
         drawer.addView(scroll, HomeActivity.inFront ? 2 : 0, new LayoutParams(-1, -1));
@@ -407,6 +408,7 @@ final class QuickPanel extends FrameLayout {
                 row = new LinearLayout(c);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setClipChildren(false);
+                row.setClipToPadding(false);
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, Ui.dp(54));
                 rlp.topMargin = Ui.dp(GAP);
                 col.addView(row, rlp);

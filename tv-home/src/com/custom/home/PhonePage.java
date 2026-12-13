@@ -121,13 +121,16 @@ final class PhonePage extends Page {
         blp.topMargin = Ui.dp(18);
         col.addView(btnRow, blp);
         col.setClipChildren(false);
+        col.setClipToPadding(false);
         btnRow.setClipChildren(false);
+        btnRow.setClipToPadding(false);
 
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
         clp.leftMargin = Ui.dp(36);
         clp.topMargin = Ui.dp(4);
         r.addView(col, clp);
         r.setClipChildren(false);
+        r.setClipToPadding(false);
         content.addView(r);
         android.os.Looper.myQueue().addIdleHandler(() -> { if (!open) build(); return false; });
     }

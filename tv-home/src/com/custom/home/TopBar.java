@@ -157,6 +157,7 @@ public class TopBar extends FrameLayout {
         // Left: the pages, in one glass pill.
         FrameLayout pillBox = new FrameLayout(c);
         pillBox.setClipChildren(false);
+        pillBox.setClipToPadding(false);
         // White at 12 % with a faint edge, like the mockup's glass pill (no blur needed this small).
         GradientDrawable box = new GradientDrawable();
         box.setCornerRadius(Ui.dp(99));
@@ -166,6 +167,7 @@ public class TopBar extends FrameLayout {
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);
+        row.setClipToPadding(false);
         row.setPadding(Ui.dp(3.8f), Ui.dp(3.8f), Ui.dp(3.8f), Ui.dp(3.8f));
         for (int i = 0; i < LABELS.length; i++) {
             Pill p = new Pill(c, i);
@@ -184,6 +186,7 @@ public class TopBar extends FrameLayout {
         status.setOrientation(LinearLayout.HORIZONTAL);
         status.setGravity(Gravity.CENTER_VERTICAL);
         status.setClipChildren(false);
+        status.setClipToPadding(false);
         wifi = chip(c, "Wi‑Fi");
         phones = chip(c, "Headphones");
         status.addView(wifi);

@@ -42,6 +42,7 @@ final class ProfilesPage extends Page {
         body = new NoOverlap(c);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setClipChildren(false);
+        body.setClipToPadding(false);
         content.setClipChildren(false);
         content.setClipToPadding(false);
         content.addView(body, new LinearLayout.LayoutParams(-1, -1));
@@ -151,6 +152,7 @@ final class ProfilesPage extends Page {
         LinearLayout row = new NoOverlap(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);
+        row.setClipToPadding(false);
         String cur = Prefs.currentId(c);
         List<Prefs.Profile> all = Prefs.profiles(c);
         for (final Prefs.Profile p : all) {
@@ -209,10 +211,12 @@ final class ProfilesPage extends Page {
                 row = new NoOverlap(c);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setClipChildren(false);
+                row.setClipToPadding(false);
                 body.addView(row);
             }
             final FrameLayout cellBox = new FrameLayout(c);
             cellBox.setClipChildren(false);
+            cellBox.setClipToPadding(false);
             View cell = cell(a, 56, Ui.dp(112), null);
             cellBox.addView(cell);
             final TextView tick = new TextView(c);

@@ -26,6 +26,7 @@ public class InputsPage extends Page {
         row.setClipChildren(false);
         row.setClipToPadding(false);
         content.setClipChildren(false);
+        content.setClipToPadding(false);
         content.addView(row);
     }
 

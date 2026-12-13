@@ -103,8 +103,10 @@ final class WidgetsPage extends Page {
         grid = new NoOverlap(c);
         grid.setOrientation(LinearLayout.VERTICAL);
         grid.setClipChildren(false);
+        grid.setClipToPadding(false);
         content.addView(grid);
         content.setClipChildren(false);
+        content.setClipToPadding(false);
         build();
     }
 
@@ -119,6 +121,7 @@ final class WidgetsPage extends Page {
                 row = new NoOverlap(c);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setClipChildren(false);
+                row.setClipToPadding(false);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                 lp.topMargin = Ui.dp(i == 0 ? 4 : 10);
                 grid.addView(row, lp);

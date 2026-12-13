@@ -49,6 +49,8 @@ if [ ! -f "$DIR/UNDO.txt" ]; then
         echo "dpm remove-active-admin --user 0 $PKG/.Admin"
         echo "appops set $PKG WRITE_SETTINGS default"
         echo "settings put system sound_effects_enabled $(A shell settings get system sound_effects_enabled | tr -d '\r')"
+        MINR=$(A shell settings get system min_refresh_rate | tr -d '\r')
+        if [ "$MINR" = "null" ]; then echo "settings delete system min_refresh_rate"; else echo "settings put system min_refresh_rate $MINR"; fi
     } > "$DIR/UNDO.txt"
     echo "Saved the TV's current setup to $DIR"
 fi
@@ -66,6 +68,12 @@ A shell appops set "$PKG" WRITE_SETTINGS allow                        # brightne
 A shell settings put secure enabled_accessibility_services "$PKG/$PKG.TvService"   # quick panel, eye comfort, kids
 A shell settings put secure accessibility_enabled 1
 A shell dpm set-active-admin --user 0 "$PKG/.Admin" || true          # sleep timer may turn the screen off
+# Home runs at 120 Hz. If the TV has 100/120 Hz modes, keep every app in that mode group so
+# coming back to Home never switches display modes (a switch blanks the picture for a moment).
+# 24/30/60 fps video still plays at 120 Hz and 25/50 fps at 100 Hz.
+if A shell dumpsys display | grep -qE 'refreshRate=1[0-9]{2}\.'; then
+    A shell settings put system min_refresh_rate 100.0
+fi
 
 A shell input keyevent KEYCODE_HOME
 echo "Done. To go back: bash install-on-tv.sh ${TV%%:*} --undo"

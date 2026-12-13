@@ -39,7 +39,9 @@ final class WhoView extends FrameLayout {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setClipChildren(false);
+        box.setClipToPadding(false);
         setClipChildren(false);
+        setClipToPadding(false);
         addView(box, new LayoutParams(-2, -2, Gravity.CENTER));
     }
 
@@ -60,7 +62,9 @@ final class WhoView extends FrameLayout {
         box.addView(t);
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_HORIZONTAL);
         row.setClipChildren(false);
+        row.setClipToPadding(false);
         row.setPadding(Ui.dp(16), Ui.dp(30), Ui.dp(16), Ui.dp(16));
         List<Prefs.Profile> all = Prefs.profiles(c);
         String cur = Prefs.currentId(c);

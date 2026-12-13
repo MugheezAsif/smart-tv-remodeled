@@ -312,6 +312,8 @@ final class Apps {
             if (sb.length() > 0) sb.append(',');
             sb.append(p);
         }
-        prefs.edit().putString(Prefs.scoped(ctx, "favs"), sb.toString()).apply();
+        // Written straight to disk: the TV is often switched off at the wall, which loses a
+        // write that is still waiting in the background (the dock lost two apps that way).
+        prefs.edit().putString(Prefs.scoped(ctx, "favs"), sb.toString()).commit();
     }
 }

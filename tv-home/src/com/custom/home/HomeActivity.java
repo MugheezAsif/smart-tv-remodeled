@@ -225,6 +225,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         // Put wallpaper, glow and Home on one stage, over a dimmed, blurred copy of the wallpaper.
         stage = new FrameLayout(this);
         stage.setClipChildren(false);
+        stage.setClipToPadding(false);
         for (View v : new View[]{wallpaper, glow, home}) {
             ViewGroup.LayoutParams vlp = v.getLayoutParams();
             root.removeView(v);

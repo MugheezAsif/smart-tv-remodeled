@@ -34,6 +34,7 @@ public class OptionsMenu extends FrameLayout {
         super(c);
         setVisibility(GONE);
         setClipChildren(false);
+        setClipToPadding(false);
         panel = new GlassView(c, Ui.dp(16), GlassView.DEEP);
         list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
