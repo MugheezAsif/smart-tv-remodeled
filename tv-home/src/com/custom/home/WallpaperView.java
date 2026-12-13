@@ -47,6 +47,79 @@ public class WallpaperView extends FrameLayout {
 
     private final Runnable advance = () -> showNext(false);
 
+    // ---------------------------------------------------------------- video wallpaper
+
+    /** The video in use, or null for photos. */
+    private VideoWall.Clip video;
+    private java.io.File videoFile;
+    private VideoWall.Player player;
+    /** Short messages for the user (download progress); set by Home. */
+    java.util.function.Consumer<String> status;
+    private int videoToken;
+
+    /** Play a video wallpaper (id from videos.json), or "off" for photos. */
+    void setVideo(String id) {
+        VideoWall.Clip k = id == null || id.equals("off") ? null : VideoWall.find(getContext(), id);
+        if (k == video && (k == null || (player != null && VideoWall.file(getContext(), k).equals(videoFile)))) return;
+        final int token = ++videoToken;
+        video = k;
+        if (k == null) {
+            videoFile = null;
+            if (player != null) { player.stop(); removeView(player.view); player = null; }
+            views[front].animate().alpha(1f).setDuration(400).start();
+            current = null;
+            if (running) showNext(false);
+            return;
+        }
+        ui.removeCallbacks(advance);
+        final Context app = getContext().getApplicationContext();
+        final boolean need = !VideoWall.have(app, k);
+        videoFile = VideoWall.file(app, k);
+        if (need && status != null) status.accept("Downloading the video “" + k.title + "”…");
+        loader.execute(() -> {
+            final int[] shown = {-1};
+            boolean ok = VideoWall.download(app, k, pc -> {
+                if (pc >= 0 && pc / 25 != shown[0] && pc < 100) {
+                    shown[0] = pc / 25;
+                    if (pc >= 25 && status != null) ui.post(() -> status.accept("Downloading “" + k.title + "”: " + pc + "%"));
+                }
+            });
+            final java.io.File f = VideoWall.file(app, k);
+            final Bitmap poster = ok ? VideoWall.poster(f) : null;
+            final Bitmap[] sharp = new Bitmap[1];
+            final Bitmap b = poster != null ? prepare(sharp, poster) : null;
+            Bitmap small = b != null && sharp[0] != null ? Bitmap.createScaledBitmap(sharp[0], 240, 135, true) : null;
+            final Bitmap blur = small != null ? Blur.glass(small, 240, 135, 9) : null;
+            ui.post(() -> {
+                if (token != videoToken || !isAttachedToWindow()) return;
+                if (!ok || b == null) {
+                    if (status != null) status.accept("Couldn't get the video. Check the internet and try again.");
+                    video = null;
+                    if (running) showNext(false);
+                    return;
+                }
+                if (need && status != null) status.accept("“" + k.title + "” is ready");
+                currentSharp = sharp[0];
+                present(new Photos.Photo("video:" + k.id, "day", "Pexels"), b, blur, true);
+                if (player == null) {
+                    player = new VideoWall.Player(getContext());
+                    // Under the photos: the still covers the video until its first frame is up.
+                    addView(player.view, 0, new LayoutParams(-1, -1));
+                }
+                player.onFirstFrame = () -> ui.post(() -> {
+                    if (video != k) return;
+                    // Finish any cross-fade first: cancelling it would leave the photos stuck mid-fade.
+                    if (fading) endFade(1 - front);
+                    views[front].animate().alpha(0f).setDuration(500).start();
+                });
+                player.play(f);
+                if (!running) player.pause();
+            });
+        });
+    }
+
+    boolean hasVideo() { return video != null; }
+
     public WallpaperView(Context c) {
         super(c);
         photos = new Photos(c);
@@ -68,6 +141,13 @@ public class WallpaperView extends FrameLayout {
     /** Called when the home screen becomes visible. */
     void start() {
         running = true;
+        if (video != null) {
+            if (player != null && bitmaps[front] != null) { player.resume(); return; }
+            VideoWall.Clip k = video;
+            video = null;
+            setVideo(k.id);
+            return;
+        }
         if (bitmaps[front] == null) {
             if (current != null) load(current, true);
             else showNext(true);
@@ -80,11 +160,13 @@ public class WallpaperView extends FrameLayout {
     void stop() {
         running = false;
         ui.removeCallbacks(advance);
+        if (player != null) player.pause();
     }
 
     /** Free the big photos when Android needs memory; they reload on the next start(). */
     void release() {
         stop();
+        if (player != null) { player.stop(); removeView(player.view); player = null; }
         for (int i = 0; i < 2; i++) {
             if (drift[i] != null) drift[i].cancel();
             views[i].animate().cancel();
@@ -107,6 +189,7 @@ public class WallpaperView extends FrameLayout {
         photos.setSet(getContext(), set);
         intervalMs = everyMs;
         motion = zoom && !Ui.reduceMotion;
+        if (video != null) return;   // the video stays until it is switched off
         if (changed && current != null) { showNext(false); return; }
         if (running) schedule();
     }
@@ -117,7 +200,7 @@ public class WallpaperView extends FrameLayout {
     }
 
     void showNext(boolean immediate) {
-        if (loading || fading) return;
+        if (loading || fading || video != null) return;
         Photos.Photo p = photos.next(current != null ? current.id : null);
         if (p == null) return;
         load(p, immediate);
@@ -177,23 +260,28 @@ public class WallpaperView extends FrameLayout {
         current = p;
         currentBlur = blur;
         fading = true;
-        v.animate().alpha(1f).setDuration(immediate ? 700 : 1800).setInterpolator(null).withEndAction(() -> {
-            int old = front;
-            if (drift[old] != null) drift[old].cancel();
-            views[old].setImageDrawable(null);
-            views[old].setAlpha(0f);
-            if (bitmaps[old] != null) bitmaps[old].recycle();
-            bitmaps[old] = null;
-            front = back;
-            fading = false;
-        }).start();
+        v.animate().alpha(1f).setDuration(immediate ? 700 : 1800).setInterpolator(null).withEndAction(() -> endFade(back)).start();
         if (listener != null) listener.onWallpaper(blur, p);
         schedule();
     }
 
+    /** The cross-fade is over (or cut short): drop the old photo. */
+    private void endFade(int back) {
+        if (!fading) return;
+        int old = 1 - back;
+        if (drift[old] != null) drift[old].cancel();
+        views[old].animate().cancel();
+        views[old].setImageDrawable(null);
+        views[old].setAlpha(0f);
+        if (bitmaps[old] != null) bitmaps[old].recycle();
+        bitmaps[old] = null;
+        front = back;
+        fading = false;
+    }
+
     private void schedule() {
         ui.removeCallbacks(advance);
-        if (running) ui.postDelayed(advance, intervalMs);
+        if (running && video == null) ui.postDelayed(advance, intervalMs);
     }
 
     /**

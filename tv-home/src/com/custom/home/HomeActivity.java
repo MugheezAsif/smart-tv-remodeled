@@ -212,6 +212,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         home.addView(clockBlock, lp);
         home.addView(dockBlock(), new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
+        Widget.applySize(this);
         widgetCol = new LinearLayout(this);
         widgetCol.setOrientation(LinearLayout.VERTICAL);
         widgetCol.setClipChildren(false);
@@ -1016,6 +1017,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
     private void rebuildWidgets() {
         if (widgetCol == null) return;
+        Widget.applySize(this);   // the size setting belongs to the person watching
+        ViewGroup.LayoutParams wl = widgetCol.getLayoutParams();
+        if (wl != null && wl.width != Ui.dp(Widget.WIDTH_DP)) { wl.width = Ui.dp(Widget.WIDTH_DP); widgetCol.setLayoutParams(wl); }
         View f = getCurrentFocus();
         String keepKind = f instanceof Widget ? ((Widget) f).kind : null;
         boolean hadFocus = f != null && f.getParent() == widgetCol;
@@ -1213,6 +1217,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         long every = 120_000;
         try { every = Long.parseLong(Prefs.get(this, Prefs.WP_EVERY)) * 1000L; } catch (Exception ignored) { }
         wallpaper.configure(Prefs.get(this, Prefs.WP_SET), every, Prefs.is(this, Prefs.WP_MOTION, "zoom"));
+        wallpaper.status = this::say;
+        wallpaper.setVideo(Prefs.get(this, Prefs.WP_VIDEO));
     }
 
     /** The app name and hint above the dock, and the "Favourites" label: shown, name only or hidden. */
@@ -1346,7 +1352,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
     private void onPref(String key) {
         switch (key) {
-            case "wp_set": case "wp_every": case "wp_motion":
+            case "wp_set": case "wp_every": case "wp_motion": case "wp_video": case "wp_video_q":
                 applyWallpaperPrefs();
                 break;
             case "clock_style": case "clock_24": case "date": case "greeting": case "clock_size": case "clock_colour":
@@ -1361,6 +1367,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 break;
             case "focus_text": case "fav_label":
                 applyHomeText();
+                break;
+            case "widget_size":
+                rebuildWidgets();
                 break;
             case "widgets_on":
                 widgetCol.setVisibility(Prefs.is(this, Prefs.WIDGETS_ON, "on") ? View.VISIBLE : View.GONE);

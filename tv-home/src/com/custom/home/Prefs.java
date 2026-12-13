@@ -28,6 +28,8 @@ final class Prefs {
         final String key, label;
         final String[] values, labels;
         final boolean perProfile;
+        /** The default when it isn't the first choice (for choices shown in their natural order). */
+        String fallback;
         Option(String key, String label, boolean perProfile, String[] values, String[] labels) {
             this.key = key;
             this.label = label;
@@ -35,7 +37,8 @@ final class Prefs {
             this.values = values;
             this.labels = labels;
         }
-        String def() { return values[0]; }
+        Option orDefault(String v) { fallback = v; return this; }
+        String def() { return fallback != null ? fallback : values[0]; }
     }
 
     static final class Section {
@@ -53,8 +56,15 @@ final class Prefs {
             ACTION_PHONE = "Send photos from a phone";
 
     static final Option WP_SET = new Option("wp_set", "Photos", true,
-            new String[]{"auto", "dawn", "day", "dusk", "night", "mine", "all"},
-            new String[]{"Follow time of day", "Dawn", "Day", "Dusk", "Night", "Your photos", "All photos"});
+            new String[]{"auto", "dawn", "day", "dusk", "night", "abstract", "mine", "all"},
+            new String[]{"Follow time of day", "Dawn", "Day", "Dusk", "Night", "Abstract 3D", "Your photos", "All photos"});
+    /** Video wallpapers (ids from assets/videos.json): downloaded once, then played in 4K. */
+    static final Option WP_VIDEO = new Option("wp_video", "Video", true,
+            new String[]{"off", "aurora", "stars", "alps", "lake", "forest", "peaks", "wheat", "dusk", "storm", "waves", "turtle", "ribbon"},
+            new String[]{"Off (photos)", "Aurora", "Starry sky", "Alps at night", "Sunrise lake", "Forest sunrise", "Mountain sunset",
+                    "Golden field", "Beach at dusk", "Storm clouds", "Ocean from above", "Sea turtle", "Abstract ribbon"});
+    static final Option WP_VIDEO_Q = new Option("wp_video_q", "Video quality", true,
+            new String[]{"smooth", "4k"}, new String[]{"Smooth", "Full 4K"});
     static final Option WP_EVERY = new Option("wp_every", "Change every", true,
             new String[]{"120", "60", "300", "900", "86400"},
             new String[]{"2 minutes", "1 minute", "5 minutes", "15 minutes", "Once a day"});
@@ -80,6 +90,8 @@ final class Prefs {
             new String[]{"full", "name", "off"}, new String[]{"Name and hint", "Name only", "Hidden"});
     static final Option FAV_LABEL = new Option("fav_label", "\u201CFavourites\u201D label", true,
             new String[]{"on", "off"}, new String[]{"Shown", "Hidden"});
+    static final Option WIDGET_SIZE = new Option("widget_size", "Size", true,
+            new String[]{"small", "medium", "large"}, new String[]{"Small", "Medium", "Large"}).orDefault("medium");
     static final Option WIDGETS_ON = new Option("widgets_on", "Widgets", true,
             new String[]{"on", "off"}, new String[]{"Shown", "Hidden"});
     static final Option GLASS = new Option("glass", "Glass", false,
@@ -106,10 +118,10 @@ final class Prefs {
             new String[]{"on", "off"}, new String[]{"Art mode", "TV's own"});
 
     static final Section[] SECTIONS = {
-            new Section("Wallpaper", new Option[]{WP_SET, WP_EVERY, WP_MOTION}, ACTION_PHONE),
+            new Section("Wallpaper", new Option[]{WP_SET, WP_VIDEO, WP_VIDEO_Q, WP_EVERY, WP_MOTION}, ACTION_PHONE),
             new Section("Clock", new Option[]{CLOCK, CLOCK_SIZE, CLOCK_COLOUR, CLOCK_24, DATE, GREETING}),
             new Section("Dock", new Option[]{DOCK_SIZE, DOCK_NAMES, FOCUS_TEXT, FAV_LABEL}),
-            new Section("Widgets", new Option[]{WIDGETS_ON}, ACTION_WIDGETS),
+            new Section("Widgets", new Option[]{WIDGETS_ON, WIDGET_SIZE}, ACTION_WIDGETS),
             new Section("Look and sound", new Option[]{GLASS, GLOW, TEXT, SOUNDS, MOTION}),
             new Section("Night", new Option[]{EYE, EYE_WARMTH}),
             new Section("Art mode", new Option[]{ART_SET, ART_EVERY, ART_WIDGETS, ART_SAVER}),

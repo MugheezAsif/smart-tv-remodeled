@@ -599,7 +599,8 @@ final class CustomisePage extends Page {
 
     private static boolean okOnly(Prefs.Option o) {
         // These restart Home or change the TV itself: only on OK, never just by passing over.
-        return o == Prefs.TEXT || o == Prefs.ART_SAVER;
+        // A video is downloaded when chosen, so passing over the list must not fetch them all.
+        return o == Prefs.TEXT || o == Prefs.ART_SAVER || o == Prefs.WP_VIDEO || o == Prefs.WP_VIDEO_Q;
     }
 
     private void onChipFocus(Chip ch) {

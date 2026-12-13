@@ -20,8 +20,15 @@ import java.util.List;
 abstract class Widget extends FrameLayout {
 
     /** Card width and the scale of everything inside a card, matching the design mockup. */
-    static final int WIDTH_DP = 221;
-    static final float S = 0.8f;
+    /** Card width and the scale of everything inside, from the widget size setting. */
+    static int WIDTH_DP = 221;
+    static float S = 0.8f;
+
+    static void applySize(Context c) {
+        String v = Prefs.get(c, Prefs.WIDGET_SIZE);
+        S = v.equals("small") ? 0.68f : v.equals("large") ? 0.94f : 0.8f;
+        WIDTH_DP = Math.round(221 * S / 0.8f);
+    }
 
     static int wd(float dp) { return Ui.dp(dp * S); }
 
