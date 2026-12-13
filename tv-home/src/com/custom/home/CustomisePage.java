@@ -17,13 +17,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Settings, laid out like the design mockup's customisation mode: the groups of settings in a
- * glass panel on the left, Home itself shrunk into a live preview on the right (Home draws it;
- * this page leaves the space clear), and a strip of choices under the preview.
+ * Settings, laid out like the design mockup's customisation mode: a glass panel on the left,
+ * Home itself shrunk into a live preview on the right (Home draws it; this page leaves the space
+ * clear), and pictures of the choices under the preview.
  *
- * Moving down the list shows that group's settings in the strip. Right or OK moves into the
- * strip; OK on a setting shows its choices (photos and clock styles as pictures); OK on a choice
- * applies it and the preview changes at once. Back steps out one level at a time.
+ * The panel lists the groups. OK or Right on a group slides the panel over to that group's
+ * settings, each one a row of choices. Moving along a row tries each choice in the preview after
+ * a moment's pause; OK keeps one at once. Back (or Left from a row's first choice) slides back
+ * to the groups.
  */
 final class CustomisePage extends Page {
 
@@ -40,22 +41,31 @@ final class CustomisePage extends Page {
     /** Groups in the order of the mockup: wallpaper, widgets, clock, dock, look, night, art, people. */
     private static final int[] ORDER = {0, 3, 1, 2, 4, 5, 6, 7};
 
+    /** How long focus rests on a choice before the preview tries it. */
+    private static final long TRY_AFTER_MS = 320;
+
     private final Listener listener;
     private final List<Row> rows = new ArrayList<>();
-    private final LinearLayout list;
+    private final LinearLayout list, groupPane, detailPane, detailBody;
+    private final TextView detailTitle, keys;
+    private final Glide.Vertical detailScroll;
+    private final List<OptRow> optRows = new ArrayList<>();
+    private final List<View> actionButtons = new ArrayList<>();
     private final LinearLayout strip;
     private final TextView stripTitle, stripHint;
     private final Photos photos;
     private final List<Bitmap> thumbs = new ArrayList<>();
 
-    /** 0: in the list, 1: on a group's settings, 2: on one setting's choices. */
+    /** 0: in the group list, 1: in a group's settings. */
     private int level;
     private Row active;
-    private Prefs.Option openOption;
-    /** True while the strip is rebuilt: focus passing through the list then means nothing. */
+    /** The option whose pictures the strip shows (null: none). */
+    private Prefs.Option stripOption;
+    private Runnable pendingTry;
+    /** True while the panel is rebuilt: focus passing through the list then means nothing. */
     private boolean rebuilding;
 
-    // ---------------------------------------------------------------- list rows
+    // ---------------------------------------------------------------- group rows
 
     private final class Row extends Page.NoOverlap {
         final Prefs.Section section;   // null for "All TV settings"
@@ -85,26 +95,25 @@ final class CustomisePage extends Page {
             LayoutParams vlp = new LayoutParams(0, -2, 1f);
             vlp.leftMargin = Ui.dp(10);
             addView(value, vlp);
+            TextView chevron = new TextView(c);
+            chevron.setText("›");
+            Ui.text(chevron, 13, 500, 0x80FFFFFF);
+            chevron.setPadding(Ui.dp(8), 0, 0, Ui.dp(1));
+            addView(chevron);
             setOnFocusChangeListener((v, has) -> {
                 paintState();
+                chevron.setTextColor(has ? 0x99111111 : 0x80FFFFFF);
                 if (has && !rebuilding) {
-                    level = 0;
-                    openOption = null;
-                    if (active != this || strip.getChildCount() == 0) {
-                        active = this;
-                        showSettings(false);
-                    } else {
-                        stripHint.setText(section == null ? stripHint.getText() : "Right to change");
-                    }
-                    for (Row r : rows) r.paintState();
+                    active = this;
+                    previewGroup();
                 }
             });
-            setOnClickListener(v -> enterStrip());
+            setOnClickListener(v -> open());
             setOnKeyListener((v, code, e) -> {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
                 int i = rows.indexOf(this);
                 switch (code) {
-                    case KeyEvent.KEYCODE_DPAD_RIGHT: enterStrip(); return true;
+                    case KeyEvent.KEYCODE_DPAD_RIGHT: open(); return true;
                     case KeyEvent.KEYCODE_DPAD_LEFT: return true;
                     case KeyEvent.KEYCODE_DPAD_UP:
                         if (i > 0) rows.get(i - 1).requestFocus();
@@ -119,8 +128,8 @@ final class CustomisePage extends Page {
         }
 
         void paintState() {
-            boolean f = isFocused(), on = !f && active == this && level > 0;
-            bg.setColor(f ? 0xFFFFFFFF : on ? 0x38FFFFFF : 0x12FFFFFF);
+            boolean f = isFocused();
+            bg.setColor(f ? 0xFFFFFFFF : 0x12FFFFFF);
             name.setTextColor(f ? 0xFF111111 : Ui.INK);
             value.setTextColor(f ? 0x99111111 : 0xA6FFFFFF);
         }
@@ -129,10 +138,10 @@ final class CustomisePage extends Page {
             value.setText(summary(getContext(), section));
         }
 
-        void enterStrip() {
+        void open() {
             if (section == null) { listener.customiseAction(ACTION_TV_SETTINGS); return; }
             active = this;
-            showSettings(true);
+            openGroup();
         }
     }
 
@@ -160,17 +169,173 @@ final class CustomisePage extends Page {
         return b.toString();
     }
 
-    // ---------------------------------------------------------------- strip cards
+    // ---------------------------------------------------------------- a setting: label and a row of choices
 
-    /** A card in the strip: a setting with its value, or one choice of a setting. */
+    private final class OptRow extends Page.NoOverlap {
+        final Prefs.Option option;
+        final List<Chip> chips = new ArrayList<>();
+        final Glide.Horizontal scroll;
+
+        OptRow(Context c, Prefs.Option o) {
+            super(c);
+            option = o;
+            setOrientation(VERTICAL);
+            setClipChildren(false);
+            setClipToPadding(false);
+            TextView label = new TextView(c);
+            label.setText(o.label);
+            Ui.text(label, 9.6f, 500, 0x99FFFFFF);
+            label.setPadding(Ui.dp(2), 0, 0, Ui.dp(6));
+            addView(label);
+            scroll = new Glide.Horizontal(c);
+            scroll.setHorizontalScrollBarEnabled(false);
+            scroll.setOverScrollMode(OVER_SCROLL_NEVER);
+            scroll.setHorizontalFadingEdgeEnabled(true);
+            scroll.setFadingEdgeLength(Ui.dp(18));   // also keeps a margin beside the choice in focus
+            LinearLayout line = new NoOverlap(c);
+            line.setOrientation(HORIZONTAL);
+            for (int i = 0; i < o.values.length; i++) {
+                Chip chip = new Chip(c, this, i);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Ui.dp(28));
+                if (i > 0) lp.leftMargin = Ui.dp(6);
+                line.addView(chip, lp);
+                chips.add(chip);
+            }
+            scroll.addView(line);
+            addView(scroll, new LinearLayout.LayoutParams(-1, -2));
+        }
+
+        Chip current() {
+            String v = Prefs.get(getContext(), option);
+            for (Chip ch : chips) if (ch.value().equals(v)) return ch;
+            return chips.get(0);
+        }
+
+        void paintAll() { for (Chip ch : chips) ch.paint(); }
+    }
+
+    private final class Chip extends TextView {
+        final OptRow row;
+        final int index;
+        final GradientDrawable bg = new GradientDrawable();
+
+        Chip(Context c, OptRow row, int index) {
+            super(c);
+            this.row = row;
+            this.index = index;
+            setText(row.option.labels[index]);
+            Ui.text(this, 10.5f, 500, Ui.INK);
+            setSingleLine(true);
+            setGravity(Gravity.CENTER);
+            setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
+            setFocusable(true);
+            setClickable(true);
+            bg.setCornerRadius(Ui.dp(14));
+            setBackground(bg);
+            setOnFocusChangeListener((v, has) -> {
+                paint();
+                if (has) onChipFocus(this);
+                else if (pendingTry != null) { removeCallbacks(pendingTry); pendingTry = null; }
+            });
+            setOnClickListener(v -> {
+                cancelTry();
+                apply(this, true);
+            });
+            setOnKeyListener((v, code, e) -> {
+                if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+                switch (code) {
+                    case KeyEvent.KEYCODE_DPAD_LEFT:
+                        if (index > 0) row.chips.get(index - 1).requestFocus();
+                        else back();
+                        return true;
+                    case KeyEvent.KEYCODE_DPAD_RIGHT:
+                        if (index < row.chips.size() - 1) row.chips.get(index + 1).requestFocus();
+                        return true;
+                    case KeyEvent.KEYCODE_DPAD_UP:
+                        moveRow(optRows.indexOf(row), -1);
+                        return true;
+                    case KeyEvent.KEYCODE_DPAD_DOWN:
+                        moveRow(optRows.indexOf(row), 1);
+                        return true;
+                }
+                return false;
+            });
+            paint();
+        }
+
+        String value() { return row.option.values[index]; }
+
+        boolean chosen() { return Prefs.get(getContext(), row.option).equals(value()); }
+
+        void paint() {
+            boolean f = isFocused(), on = chosen();
+            bg.setColor(f ? 0xFFFFFFFF : on ? 0x40FFFFFF : 0x14FFFFFF);
+            bg.setStroke(Math.max(1, Ui.dp(on && !f ? 1f : 0.6f)), f ? 0xFFFFFFFF : on ? 0xB3FFFFFF : 0x1FFFFFFF);
+            setTextColor(f ? 0xFF111111 : on ? Ui.INK : 0xCCFFFFFF);
+            setTypeface(Ui.inter(getContext(), on || f ? 650 : 450, false));
+        }
+
+        @Override public boolean hasOverlappingRendering() { return false; }
+    }
+
+    /** A full-width button at the end of a group, for things that open another page. */
+    private View actionButton(Context c, String action) {
+        final TextView b = new TextView(c);
+        b.setText(action + "  ›");
+        Ui.text(b, 10.5f, 550, Ui.INK);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(Ui.dp(12.5f), 0, Ui.dp(12.5f), 0);
+        b.setFocusable(true);
+        b.setClickable(true);
+        final GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(Ui.dp(11.5f));
+        b.setBackground(bg);
+        Runnable paint = () -> {
+            boolean f = b.isFocused();
+            bg.setColor(f ? 0xFFFFFFFF : 0x14FFFFFF);
+            bg.setStroke(Math.max(1, Ui.dp(0.6f)), f ? 0xFFFFFFFF : 0x1FFFFFFF);
+            b.setTextColor(f ? 0xFF111111 : Ui.INK);
+        };
+        paint.run();
+        b.setOnFocusChangeListener((v, has) -> {
+            paint.run();
+            if (has) {
+                setStripOption(null);
+                stripTitle.setText(title(active.section) + "  ›  " + action);
+                stripHint.setText("OK to open");
+            }
+        });
+        b.setOnClickListener(v -> listener.customiseAction(action));
+        b.setOnKeyListener((v, code, e) -> {
+            if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+            int i = optRows.size() + actionButtons.indexOf(b);
+            switch (code) {
+                case KeyEvent.KEYCODE_DPAD_LEFT: back(); return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: return true;
+                case KeyEvent.KEYCODE_DPAD_UP: moveRow(i, -1); return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN: moveRow(i, 1); return true;
+            }
+            return false;
+        });
+        return b;
+    }
+
+    /** Up or down from row i (setting rows first, then the buttons). */
+    private void moveRow(int i, int dir) {
+        int j = i + dir, n = optRows.size() + actionButtons.size();
+        if (j < 0 || j >= n) return;
+        if (j < optRows.size()) optRows.get(j).current().requestFocus();
+        else actionButtons.get(j - optRows.size()).requestFocus();
+    }
+
+    // ---------------------------------------------------------------- picture cards under the preview
+
+    /** A picture of one choice under the preview; lit while that choice is the one in focus. */
     private final class Card extends FrameLayout {
         final GradientDrawable fill = new GradientDrawable(), ring = new GradientDrawable();
-        Runnable ok;
 
         Card(Context c) {
             super(c);
-            setFocusable(true);
-            setClickable(true);
             setClipChildren(false);
             fill.setCornerRadius(Ui.dp(11.5f));
             fill.setColor(0x1AFFFFFF);
@@ -180,31 +345,12 @@ final class CustomisePage extends Page {
             ring.setColor(0);
             ring.setAlpha(0);
             setForeground(ring);
-            setOnClickListener(v -> { if (ok != null) ok.run(); });
-            setOnFocusChangeListener((v, has) -> {
-                ring.setAlpha(has ? 255 : 0);
-                animate().scaleX(has ? 1.06f : 1f).scaleY(has ? 1.06f : 1f).translationY(has ? -Ui.dp(3) : 0)
-                        .setDuration(has ? 240 : 160).setInterpolator(EASE).start();
-            });
-            setOnKeyListener((v, code, e) -> {
-                if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
-                int i = strip.indexOfChild(this);
-                switch (code) {
-                    case KeyEvent.KEYCODE_DPAD_LEFT:
-                        if (i > 0) strip.getChildAt(i - 1).requestFocus();
-                        else back();
-                        return true;
-                    case KeyEvent.KEYCODE_DPAD_RIGHT:
-                        if (i < strip.getChildCount() - 1) strip.getChildAt(i + 1).requestFocus();
-                        return true;
-                    case KeyEvent.KEYCODE_DPAD_UP:
-                        back();
-                        return true;
-                    case KeyEvent.KEYCODE_DPAD_DOWN:
-                        return true;
-                }
-                return false;
-            });
+        }
+
+        void lit(boolean on) {
+            ring.setAlpha(on ? 255 : 0);
+            animate().scaleX(on ? 1.06f : 1f).scaleY(on ? 1.06f : 1f).translationY(on ? -Ui.dp(3) : 0)
+                    .setDuration(on ? 240 : 160).setInterpolator(EASE).start();
         }
     }
 
@@ -221,7 +367,7 @@ final class CustomisePage extends Page {
         frame.setClipToPadding(false);
         content.addView(frame, new LinearLayout.LayoutParams(-1, -1));
 
-        // Left: the glass panel with the groups.
+        // Left: the glass panel, with the groups or one group's settings.
         FrameLayout side = new FrameLayout(c);
         side.addView(new GlassView(c, 0, GlassView.DARK), new LayoutParams(-1, -1));
         View edge = new View(c);
@@ -230,24 +376,53 @@ final class CustomisePage extends Page {
         LinearLayout col = new NoOverlap(c);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(Ui.dp(21), Ui.dp(32), Ui.dp(21), Ui.dp(20));
+        FrameLayout panes = new FrameLayout(c);
+        panes.setClipChildren(false);
+        col.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        groupPane = new NoOverlap(c);
+        groupPane.setOrientation(LinearLayout.VERTICAL);
         TextView h = new TextView(c);
         h.setText("Customise");
         Ui.text(h, 18, 300, Ui.INK);
         h.setLetterSpacing(-0.01f);
-        col.addView(h);
+        groupPane.addView(h);
         TextView sub = new TextView(c);
         sub.setText("Changes show in the preview at once");
         Ui.text(sub, 9.6f, 400, 0x99FFFFFF);
         sub.setPadding(0, Ui.dp(3), 0, Ui.dp(12));
-        col.addView(sub);
+        groupPane.addView(sub);
         list = new NoOverlap(c);
         list.setOrientation(LinearLayout.VERTICAL);
-        col.addView(list);
-        View spacer = new View(c);
-        col.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
-        TextView keys = new TextView(c);
-        keys.setText("OK to change  ·  Back to finish");
+        groupPane.addView(list);
+        panes.addView(groupPane, new LayoutParams(-1, -1));
+
+        detailPane = new NoOverlap(c);
+        detailPane.setOrientation(LinearLayout.VERTICAL);
+        detailPane.setVisibility(GONE);
+        detailTitle = new TextView(c);
+        Ui.text(detailTitle, 18, 300, Ui.INK);
+        detailPane.addView(detailTitle);
+        TextView dsub = new TextView(c);
+        dsub.setText("Move along a row to try each choice");
+        Ui.text(dsub, 9.6f, 400, 0x99FFFFFF);
+        dsub.setPadding(0, Ui.dp(3), 0, Ui.dp(8));
+        detailPane.addView(dsub);
+        detailScroll = new Glide.Vertical(c);
+        detailScroll.setVerticalScrollBarEnabled(false);
+        detailScroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        detailScroll.setVerticalFadingEdgeEnabled(true);
+        detailScroll.setFadingEdgeLength(Ui.dp(16));
+        detailBody = new NoOverlap(c);
+        detailBody.setOrientation(LinearLayout.VERTICAL);
+        detailBody.setPadding(0, Ui.dp(8), 0, Ui.dp(12));
+        detailScroll.addView(detailBody, new LayoutParams(-1, -2));
+        detailPane.addView(detailScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        panes.addView(detailPane, new LayoutParams(-1, -1));
+
+        keys = new TextView(c);
         Ui.text(keys, 9.6f, 400, 0x80FFFFFF);
+        keys.setPadding(0, Ui.dp(8), 0, 0);
         col.addView(keys);
         side.addView(col, new LayoutParams(-1, -1));
         frame.addView(side, new LayoutParams(Ui.dp(288), -1));
@@ -264,7 +439,7 @@ final class CustomisePage extends Page {
         olp.topMargin = Ui.dp(PREVIEW_Y);
         frame.addView(outline, olp);
 
-        // Under the preview: what the strip shows, then the strip.
+        // Under the preview: what is being changed, then pictures of the choices.
         LinearLayout below = new NoOverlap(c);
         below.setOrientation(LinearLayout.VERTICAL);
         below.setClipChildren(false);
@@ -310,24 +485,22 @@ final class CustomisePage extends Page {
         paint();
     }
 
-    /** Refresh every summary and the strip (after a change made anywhere). */
+    /** Refresh summaries, which choice is in use, and the pictures (after a change made anywhere). */
     void paint() {
         for (Row r : rows) { r.paint(); r.paintState(); }
-        View f = findFocus();
-        int keep = f != null && f.getParent() == strip ? strip.indexOfChild(f) : -1;
-        if (level == 2 && openOption != null) {
-            showChoices(openOption, keep);
-        } else {
-            showSettings(false);
-            if (level == 1 && keep >= 0 && keep < strip.getChildCount()) strip.getChildAt(keep).requestFocus();
-        }
+        for (OptRow r : optRows) r.paintAll();
+        keys.setText(level == 0 ? "OK to open  ·  Back to finish" : "← → try  ·  OK keep  ·  Back for all settings");
+        if (level == 0) previewGroup();
+        else refreshStripMarks();
     }
 
-    // ---------------------------------------------------------------- level 1: a group's settings
+    // ---------------------------------------------------------------- level 0: the groups
 
-    private void showSettings(boolean focus) {
+    /** Under the preview, the focused group's settings as they are now. */
+    private void previewGroup() {
+        if (level != 0 || active == null) return;
         Context c = getContext();
-        clearStrip();
+        setStripOption(null);
         Prefs.Section s = active.section;
         if (s == null) {
             stripTitle.setText(ACTION_TV_SETTINGS);
@@ -335,9 +508,9 @@ final class CustomisePage extends Page {
             return;
         }
         stripTitle.setText(title(s));
-        stripHint.setText(focus ? "OK to see the choices" : "Right to change");
+        stripHint.setText("OK to change");
         int n = s.options.length + s.actions.length;
-        for (final Prefs.Option o : s.options) {
+        for (Prefs.Option o : s.options) {
             Card card = new Card(c);
             LinearLayout t = new NoOverlap(c);
             t.setOrientation(LinearLayout.VERTICAL);
@@ -347,21 +520,19 @@ final class CustomisePage extends Page {
             label.setText(o.label);
             Ui.text(label, 9.6f, 450, 0xB3FFFFFF);
             label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
             TextView value = new TextView(c);
-            String v = Prefs.label(c, o);
-            if (o == Prefs.EYE && TvService.instance == null) v += " (helper off)";
-            value.setText(v);
-            Ui.text(value, 12, 550, Ui.INK);
+            value.setText(Prefs.label(c, o));
+            Ui.text(value, 11.5f, 550, Ui.INK);
             value.setMaxLines(2);
             value.setEllipsize(TextUtils.TruncateAt.END);
             value.setPadding(0, Ui.dp(3), 0, 0);
             t.addView(label);
             t.addView(value);
             card.addView(t, new LayoutParams(-1, -1));
-            card.ok = () -> showChoices(o, -1);
             addCard(card, n);
         }
-        for (final String a : s.actions) {
+        for (String a : s.actions) {
             Card card = new Card(c);
             TextView t = new TextView(c);
             t.setText(a + "  ›");
@@ -369,48 +540,133 @@ final class CustomisePage extends Page {
             t.setGravity(Gravity.CENTER);
             t.setPadding(Ui.dp(8), 0, Ui.dp(8), 0);
             card.addView(t, new LayoutParams(-1, -1));
-            card.ok = () -> listener.customiseAction(a);
             addCard(card, n);
-        }
-        if (focus) {
-            level = 1;
-            for (Row r : rows) r.paintState();
-            if (strip.getChildCount() > 0) strip.getChildAt(0).requestFocus();
         }
     }
 
-    // ---------------------------------------------------------------- level 2: one setting's choices
+    // ---------------------------------------------------------------- level 1: one group's settings
 
-    private void showChoices(final Prefs.Option o, int focusIndex) {
-        final Context c = getContext();
-        openOption = o;
-        level = 2;
-        clearStrip();
+    private void openGroup() {
+        Context c = getContext();
+        Prefs.Section s = active.section;
+        level = 1;
+        detailTitle.setText("‹  " + title(s));
+        detailBody.removeAllViews();
+        optRows.clear();
+        actionButtons.clear();
+        for (Prefs.Option o : s.options) {
+            OptRow r = new OptRow(c, o);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            if (!optRows.isEmpty()) lp.topMargin = Ui.dp(13);
+            detailBody.addView(r, lp);
+            optRows.add(r);
+        }
+        for (String a : s.actions) {
+            View b = actionButton(c, a);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(31));
+            lp.topMargin = Ui.dp(optRows.isEmpty() && actionButtons.isEmpty() ? 0 : 13);
+            detailBody.addView(b, lp);
+            actionButtons.add(b);
+        }
+        detailScroll.scrollTo(0, 0);
+        slide(groupPane, detailPane, 1);
+        keys.setText("← → try  ·  OK keep  ·  Back for all settings");
+        rebuilding = true;
+        if (!optRows.isEmpty()) {
+            OptRow first = optRows.get(0);
+            Chip cur = first.current();
+            cur.requestFocus();
+            // Put the chosen choice in view without a glide on the way in.
+            first.scroll.post(() -> first.scroll.scrollTo(Math.max(0, cur.getLeft() - Ui.dp(18)), 0));
+        } else if (!actionButtons.isEmpty()) {
+            actionButtons.get(0).requestFocus();
+        }
+        rebuilding = false;
+    }
+
+    /** Swap the panel's two panes with a short slide. dir 1: forward (in to a group). */
+    private void slide(View out, View in, int dir) {
+        float d = Ui.dp(22) * dir;
+        out.animate().cancel();
+        in.animate().cancel();
+        out.animate().alpha(0f).translationX(-d).setDuration(140).setInterpolator(EASE)
+                .withEndAction(() -> { out.setVisibility(GONE); out.setTranslationX(0); }).start();
+        in.setVisibility(VISIBLE);
+        in.setAlpha(0f);
+        in.setTranslationX(d);
+        in.animate().alpha(1f).translationX(0).setStartDelay(60).setDuration(260).setInterpolator(EASE).start();
+    }
+
+    private static boolean okOnly(Prefs.Option o) {
+        // These restart Home or change the TV itself: only on OK, never just by passing over.
+        return o == Prefs.TEXT || o == Prefs.ART_SAVER;
+    }
+
+    private void onChipFocus(Chip ch) {
+        if (rebuilding && level != 1) return;
+        Prefs.Option o = ch.row.option;
         stripTitle.setText(title(active.section) + "  ›  " + o.label);
-        stripHint.setText("OK to choose  ·  Back to go up");
-        String cur = Prefs.get(c, o);
-        int curIndex = 0;
+        stripHint.setText(okOnly(o) ? "OK to choose" : ch.chosen() ? "In use" : "Trying it in a moment · OK to keep");
+        setStripOption(isPicture(o) ? o : null);
+        refreshStripMarks();
+        cancelTry();
+        if (!okOnly(o) && !ch.chosen()) {
+            pendingTry = () -> { pendingTry = null; if (ch.isFocused()) apply(ch, false); };
+            postDelayed(pendingTry, TRY_AFTER_MS);
+        }
+    }
+
+    private void cancelTry() {
+        if (pendingTry != null) { removeCallbacks(pendingTry); pendingTry = null; }
+    }
+
+    private void apply(Chip ch, boolean ok) {
+        Context c = getContext();
+        if (!ch.chosen()) Prefs.set(c, ch.row.option, ch.value());   // Home applies it, so the preview changes
+        if (ok) Sounds.pop();
+        ch.row.paintAll();
+        for (Row r : rows) r.paint();
+        if (ch.isFocused()) stripHint.setText("In use");
+        refreshStripMarks();
+    }
+
+    private static boolean isPicture(Prefs.Option o) {
+        return o == Prefs.WP_SET || o == Prefs.ART_SET || o == Prefs.CLOCK;
+    }
+
+    /** Show pictures of one option's choices under the preview (null: none). */
+    private void setStripOption(Prefs.Option o) {
+        if (o == stripOption && o != null) return;
+        clearStrip();
+        stripOption = o;
+        if (o == null) return;
         for (int i = 0; i < o.values.length; i++) {
-            final String v = o.values[i];
-            boolean on = v.equals(cur);
-            if (on) curIndex = i;
-            Card card = new Card(c);
-            if (o == Prefs.WP_SET || o == Prefs.ART_SET) photoChoice(card, v, o.labels[i]);
-            else if (o == Prefs.CLOCK) clockChoice(card, v, o.labels[i]);
-            else textChoice(card, o.labels[i]);
-            if (on) card.addView(tick(c), new LayoutParams(Ui.dp(16), Ui.dp(16), Gravity.TOP | Gravity.END));
-            final int index = i;
-            card.ok = () -> {
-                Prefs.set(c, o, v);   // Home applies it at once, so the preview changes
-                Sounds.pop();
-                showChoices(o, index);
-                for (Row r : rows) r.paint();
-            };
+            Card card = new Card(getContext());
+            if (o == Prefs.CLOCK) clockChoice(card, o.values[i], o.labels[i]);
+            else photoChoice(card, o.values[i], o.labels[i]);
             addCard(card, o.values.length);
         }
-        for (Row r : rows) r.paintState();
-        int f = focusIndex >= 0 ? focusIndex : curIndex;
-        if (f < strip.getChildCount()) strip.getChildAt(f).requestFocus();
+    }
+
+    /** Light the picture of the choice in focus; tick the one in use. */
+    private void refreshStripMarks() {
+        if (stripOption == null) return;
+        View f = findFocus();
+        String focused = f instanceof Chip && ((Chip) f).row.option == stripOption ? ((Chip) f).value() : null;
+        String cur = Prefs.get(getContext(), stripOption);
+        for (int i = 0; i < strip.getChildCount() && i < stripOption.values.length; i++) {
+            Card card = (Card) strip.getChildAt(i);
+            String v = stripOption.values[i];
+            card.lit(v.equals(focused));
+            View t = card.findViewWithTag("tick");
+            if (v.equals(cur) && t == null) {
+                View tk = tick(getContext());
+                tk.setTag("tick");
+                card.addView(tk, new LayoutParams(Ui.dp(16), Ui.dp(16), Gravity.TOP | Gravity.END));
+            } else if (!v.equals(cur) && t != null) {
+                card.removeView(t);
+            }
+        }
     }
 
     /** A photo from the collection behind the choice's name. */
@@ -476,9 +732,23 @@ final class CustomisePage extends Page {
             float cx = w / 2f, cy = h * 0.42f;
             switch (style) {
                 case "large":
-                    p.setTypeface(Ui.inter(getContext(), 200, true));
+                case "bold":
+                case "outline":
+                    p.setTypeface(Ui.inter(getContext(), style.equals("large") ? 200 : style.equals("bold") ? 800 : 600, true));
                     p.setTextSize(h * 0.42f);
-                    cv.drawText("19:42", cx, cy + h * 0.15f, p);
+                    if (style.equals("outline")) { p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Ui.dp(0.9f)); }
+                    fit(p, "19:42", w); cv.drawText("19:42", cx, cy + h * 0.15f, p);
+                    p.setStyle(Paint.Style.FILL);
+                    break;
+                case "minimal":
+                    p.setTypeface(Ui.inter(getContext(), 300, true));
+                    p.setTextSize(h * 0.26f);
+                    fit(p, "19:42", w); cv.drawText("19:42", cx, cy + h * 0.09f, p);
+                    break;
+                case "seconds":
+                    p.setTypeface(Ui.inter(getContext(), 250, true));
+                    p.setTextSize(h * 0.28f);
+                    fit(p, "19:42:07", w); cv.drawText("19:42:07", cx, cy + h * 0.1f, p);
                     break;
                 case "stacked":
                     p.setTypeface(Ui.inter(getContext(), 600, true));
@@ -520,6 +790,12 @@ final class CustomisePage extends Page {
         card.addView(d, new LayoutParams(-1, -1));
     }
 
+    /** Shrink the text size until the text fits the card with a margin. */
+    private static void fit(Paint p, String t, float w) {
+        float max = w * 0.84f, tw = p.measureText(t);
+        if (tw > max) p.setTextSize(p.getTextSize() * max / tw);
+    }
+
     private void textChoice(Card card, String label) {
         TextView t = new TextView(getContext());
         t.setText(label);
@@ -555,19 +831,16 @@ final class CustomisePage extends Page {
     }
 
     private void addCard(Card card, int n) {
-        float gap = 11.5f;
-        float w = Math.min(150, Math.max(70, (PREVIEW_W - gap * (n - 1)) / n));
+        float gap = n > 7 ? 7f : 11.5f;
+        float w = Math.min(150, Math.max(56, (PREVIEW_W - gap * (n - 1)) / n));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(w), -1);
         if (strip.getChildCount() > 0) lp.leftMargin = Ui.dp(gap);
         strip.addView(card, lp);
     }
 
     private void clearStrip() {
-        // Park focus on the panel's row while the cards go, without that row redoing the strip.
-        rebuilding = true;
-        if (strip.hasFocus() && active != null) active.requestFocus();
         strip.removeAllViews();
-        rebuilding = false;
+        stripOption = null;
         for (Bitmap b : thumbs) b.recycle();
         thumbs.clear();
     }
@@ -576,20 +849,15 @@ final class CustomisePage extends Page {
 
     /** One level out. Returns false when already in the list (the page closes). */
     boolean back() {
-        if (level == 2 && openOption != null) {
-            Prefs.Section s = active.section;
-            int idx = 0;
-            for (int i = 0; i < s.options.length; i++) if (s.options[i] == openOption) idx = i;
-            openOption = null;
-            showSettings(true);
-            if (idx < strip.getChildCount()) strip.getChildAt(idx).requestFocus();
-            return true;
-        }
         if (level == 1) {
+            cancelTry();
             level = 0;
+            slide(detailPane, groupPane, -1);
             active.requestFocus();
-            stripHint.setText("Right to change");
-            for (Row r : rows) r.paintState();
+            optRows.clear();
+            actionButtons.clear();
+            keys.setText("OK to open  ·  Back to finish");
+            previewGroup();
             return true;
         }
         return false;
@@ -598,7 +866,12 @@ final class CustomisePage extends Page {
     @Override
     void show() {
         level = 0;
-        openOption = null;
+        cancelTry();
+        groupPane.setVisibility(VISIBLE);
+        groupPane.setAlpha(1f);
+        detailPane.setVisibility(GONE);
+        optRows.clear();
+        actionButtons.clear();
         active = rows.get(0);
         paint();
         super.show();
@@ -606,12 +879,13 @@ final class CustomisePage extends Page {
 
     @Override
     void onHidden() {
+        cancelTry();
         clearStrip();
     }
 
     @Override
     View firstFocus() {
-        if (level > 0 && strip.getChildCount() > 0) return strip.getChildAt(0);
+        if (level == 1 && !optRows.isEmpty()) return optRows.get(0).current();
         return active != null ? active : rows.get(0);
     }
 

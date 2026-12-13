@@ -51,7 +51,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private LinearLayout clockBlock;
     private LinearLayout dock;
     private Glide.Horizontal dockScroll;
-    private TextView focusHint;
+    private TextView focusHint, favLabel;
     private TextView focusTitle, greeting;
     private TopBar menu;
     private AppsPage appsPage;
@@ -289,6 +289,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             }
         });
         widgetCol.setVisibility(Prefs.is(this, Prefs.WIDGETS_ON, "on") ? View.VISIBLE : View.GONE);
+        applyHomeText();
 
         // Entrance: the clock fades up first, the dock follows (see rebuildDock).
         clockBlock.setAlpha(0f);
@@ -308,29 +309,57 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         String fmt = Prefs.get(this, Prefs.CLOCK_24);
         words = null;
         face = null;
-        if (style.equals("large") || style.equals("stacked")) {
+        float k = Prefs.is(this, Prefs.CLOCK_SIZE, "small") ? 0.78f : Prefs.is(this, Prefs.CLOCK_SIZE, "large") ? 1.22f : 1f;
+        int ink = clockInk(Prefs.get(this, Prefs.CLOCK_COLOUR));
+        boolean digital = !style.equals("analogue") && !style.equals("words") && !style.equals("off");
+        if (digital) {
             TextClock clock = new TextClock(this);
-            String h12 = style.equals("stacked") ? "hh\nmm" : "h:mm", h24 = style.equals("stacked") ? "HH\nmm" : "H:mm";
+            boolean stacked = style.equals("stacked");
+            String h12 = stacked ? "hh\nmm" : style.equals("seconds") ? "h:mm:ss" : "h:mm";
+            String h24 = stacked ? "HH\nmm" : style.equals("seconds") ? "H:mm:ss" : "H:mm";
             clock.setFormat12Hour(fmt.equals("24") ? h24 : h12);
             clock.setFormat24Hour(fmt.equals("12") ? h12 : h24);
-            if (style.equals("stacked")) {
-                Ui.text(clock, 76, 500, Ui.INK);
-                clock.setLineSpacing(0, 0.82f);
-                clock.setLetterSpacing(-0.02f);
-            } else {
-                Ui.text(clock, 92, 200, Ui.INK);   // 9.6 % of the screen width
-                clock.setLetterSpacing(-0.04f);
+            switch (style) {
+                case "stacked":
+                    Ui.text(clock, 76 * k, 500, ink);
+                    clock.setLineSpacing(0, 0.82f);
+                    clock.setLetterSpacing(-0.02f);
+                    break;
+                case "bold":
+                    Ui.text(clock, 84 * k, 800, ink);
+                    clock.setLetterSpacing(-0.03f);
+                    break;
+                case "minimal":
+                    Ui.text(clock, 54 * k, 300, ink);
+                    clock.setLetterSpacing(0.02f);
+                    break;
+                case "seconds":
+                    Ui.text(clock, 66 * k, 250, ink);
+                    clock.setLetterSpacing(-0.02f);
+                    clock.setFontFeatureSettings("tnum");   // digits keep their width as seconds tick
+                    break;
+                case "outline":
+                    Ui.text(clock, 92 * k, 600, ink);
+                    clock.setLetterSpacing(-0.02f);
+                    clock.getPaint().setStyle(android.graphics.Paint.Style.STROKE);
+                    clock.getPaint().setStrokeWidth(Ui.dp(1.4f));
+                    break;
+                default:
+                    Ui.text(clock, 92 * k, 200, ink);   // 9.6 % of the screen width
+                    clock.setLetterSpacing(-0.04f);
             }
-            if (Ui.textShadow) clock.setShadowLayer(Ui.dp(14), 0, Ui.dp(2), 0x59000000);
+            if (Ui.textShadow && !style.equals("outline")) clock.setShadowLayer(Ui.dp(14), 0, Ui.dp(2), 0x59000000);
             col.addView(clock);
         } else if (style.equals("analogue")) {
             face = new ClockFace(this);
-            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(Ui.dp(120), Ui.dp(120));
+            ((ClockFace) face).ink = ink;
+            int fs = Math.round(Ui.dp(120) * k);
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(fs, fs);
             flp.bottomMargin = Ui.dp(4);
             col.addView(face, flp);
         } else if (style.equals("words")) {
             words = new TextView(this);
-            Ui.text(words, 34, 250, Ui.INK);
+            Ui.text(words, 34 * k, 250, ink);
             words.setMaxWidth(Ui.dp(380));
             words.setLineSpacing(0, 1.05f);
             if (Ui.textShadow) words.setShadowLayer(Ui.dp(10), 0, Ui.dp(2), 0x66000000);
@@ -342,11 +371,14 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setPadding(Ui.dp(4), 0, 0, 0);
         TextClock date = new TextClock(this);
-        date.setFormat12Hour("EEEE d MMMM");
-        date.setFormat24Hour("EEEE d MMMM");
+        String df = Prefs.get(this, Prefs.DATE);
+        String dfmt = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(),
+                df.equals("short") ? "EEEdMMM" : df.equals("numeric") ? "ddMM" : "EEEEdMMMM");
+        date.setFormat12Hour(dfmt);
+        date.setFormat24Hour(dfmt);
         Ui.text(date, 13, 400, 0xCCFFFFFF);
         if (Ui.textShadow) date.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x99000000);
-        boolean showDate = Prefs.is(this, Prefs.DATE, "on");
+        boolean showDate = !Prefs.is(this, Prefs.DATE, "off");
         if (showDate) line.addView(date);
         greeting = new TextView(this);
         Ui.text(greeting, 13, 400, 0xCCFFFFFF);
@@ -356,7 +388,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (line.getChildCount() > 0) {
             // The big clock's font leaves room below the digits; pull the date up into it.
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
-            if (style.equals("large")) llp.topMargin = -Ui.dp(12);
+            if (style.equals("large") || style.equals("outline") || style.equals("bold")) llp.topMargin = -Math.round(Ui.dp(12) * k);
             col.addView(line, llp);
         }
         updateGreeting();
@@ -388,6 +420,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (Ui.textShadow) focusHint.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x80000000);
         col.addView(focusHint);
         TextView fav = new TextView(this);
+        favLabel = fav;
         fav.setText("Favourites");
         Ui.text(fav, 10, 400, 0xBBFFFFFF);
         fav.setPadding(Ui.dp(Ui.CONTENT_X + 2), 0, 0, Ui.dp(1));
@@ -1182,6 +1215,16 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         wallpaper.configure(Prefs.get(this, Prefs.WP_SET), every, Prefs.is(this, Prefs.WP_MOTION, "zoom"));
     }
 
+    /** The app name and hint above the dock, and the "Favourites" label: shown, name only or hidden. */
+    private void applyHomeText() {
+        if (focusTitle == null) return;
+        String m = Prefs.get(this, Prefs.FOCUS_TEXT);
+        // INVISIBLE, not GONE: the dock keeps its place on the screen.
+        focusTitle.setVisibility(m.equals("off") ? View.INVISIBLE : View.VISIBLE);
+        focusHint.setVisibility(m.equals("full") ? View.VISIBLE : View.INVISIBLE);
+        if (favLabel != null) favLabel.setVisibility(Prefs.is(this, Prefs.FAV_LABEL, "on") ? View.VISIBLE : View.INVISIBLE);
+    }
+
     private void restyleClock() {
         if (clockBlock == null) return;
         int i = home.indexOfChild(clockBlock);
@@ -1196,6 +1239,17 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         }
     }
 
+    /** Text colour for the clock colour setting. */
+    static int clockInk(String c) {
+        switch (c) {
+            case "warm": return 0xFFFFE3C4;
+            case "ice":  return 0xFFD5E9FF;
+            case "mint": return 0xFFCFF5E3;
+            case "rose": return 0xFFFFD6DE;
+            default:     return 0xFFFFFFFF;
+        }
+    }
+
     private void updateClockStyles() {
         Calendar now = Calendar.getInstance();
         if (words != null) words.setText(Widgets.ClockW.inWords(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)));
@@ -1205,6 +1259,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     /** A clean analogue face for the "Analogue" clock style; redrawn once a minute. */
     private static final class ClockFace extends View {
         private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        int ink = 0xFFFFFFFF;
         ClockFace(Context c) { super(c); }
 
         @Override protected void onDraw(android.graphics.Canvas cv) {
@@ -1229,7 +1284,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                         cx + (float) Math.sin(a) * (o - len), cy - (float) Math.cos(a) * (o - len), p);
             }
             double m = now.get(Calendar.MINUTE), hr = now.get(Calendar.HOUR) + m / 60.0;
-            p.setColor(0xFFFFFFFF);
+            p.setColor(ink);
             p.setStrokeWidth(Ui.dp(4));
             double ah = Math.PI * 2 * hr / 12, am = Math.PI * 2 * m / 60;
             cv.drawLine(cx, cy, cx + (float) Math.sin(ah) * r * 0.5f, cy - (float) Math.cos(ah) * r * 0.5f, p);
@@ -1294,7 +1349,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             case "wp_set": case "wp_every": case "wp_motion":
                 applyWallpaperPrefs();
                 break;
-            case "clock_style": case "clock_24": case "date": case "greeting":
+            case "clock_style": case "clock_24": case "date": case "greeting": case "clock_size": case "clock_colour":
                 restyleClock();
                 break;
             case "dock_size":
@@ -1303,6 +1358,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 break;
             case "dock_names":
                 rebuildDock();
+                break;
+            case "focus_text": case "fav_label":
+                applyHomeText();
                 break;
             case "widgets_on":
                 widgetCol.setVisibility(Prefs.is(this, Prefs.WIDGETS_ON, "on") ? View.VISIBLE : View.GONE);

@@ -47,7 +47,7 @@ public class TopBar extends FrameLayout {
 
     private final Host host;
     private final List<Pill> pills = new ArrayList<>();
-    private final TextView wifi, phones;
+    private final StatusIcons icons;
     private final Avatar avatar;
     private int current = HOME;
 
@@ -187,12 +187,8 @@ public class TopBar extends FrameLayout {
         status.setGravity(Gravity.CENTER_VERTICAL);
         status.setClipChildren(false);
         status.setClipToPadding(false);
-        wifi = chip(c, "Wi‑Fi");
-        phones = chip(c, "Headphones");
-        status.addView(wifi);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2);
-        plp.leftMargin = Ui.dp(9.6f);
-        status.addView(phones, plp);
+        icons = new StatusIcons(c);
+        status.addView(icons, new LinearLayout.LayoutParams(-2, Ui.dp(25)));
         avatar = new Avatar(c);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(25), Ui.dp(25));
         alp.leftMargin = Ui.dp(9.6f);
@@ -214,29 +210,10 @@ public class TopBar extends FrameLayout {
         return t;
     }
 
-    /** Wi-Fi shows when the TV is on Wi-Fi (or a cable); Headphones only when some are connected. */
+    /** Network and sound output icons at the top right. */
     void refreshStatus() {
         Context c = getContext();
-        boolean online = false, wired = false;
-        try {
-            ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
-            NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
-            online = nc != null;
-            wired = nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
-        } catch (Throwable ignored) { }
-        wifi.setText(!online ? "Offline" : wired ? "Ethernet" : "Wi‑Fi");
-        wifi.setAlpha(online ? 1f : 0.6f);
-        boolean heads = false;
-        try {
-            AudioManager am = c.getSystemService(AudioManager.class);
-            for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-                int t = d.getType();
-                if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                        || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_USB_HEADSET
-                        || t == 26 /* BLE headset */) heads = true;
-            }
-        } catch (Throwable ignored) { }
-        phones.setVisibility(heads ? VISIBLE : GONE);
+        icons.refresh();
     }
 
     /** The person at the right: their initial and avatar colours. */

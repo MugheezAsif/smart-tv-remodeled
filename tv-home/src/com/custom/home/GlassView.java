@@ -134,6 +134,7 @@ public class GlassView extends FrameLayout {
     @Override
     protected void onDraw(Canvas c) {
         if (Ui.glassMode == 3) { drawLiquid(c); return; }
+        if (Ui.glassMode == 4) { drawSolid3d(c); return; }
         if (liquidOnly) return;
         float r = Math.min(radius, getHeight() / 2f);
         rect.set(0, 0, getWidth(), getHeight());
@@ -152,6 +153,54 @@ public class GlassView extends FrameLayout {
         float inset = edge.getStrokeWidth() / 2f;
         rect.inset(inset, inset);
         c.drawRoundRect(rect, r, r, edge);
+    }
+
+    // ------------------------------------------------------------------ Abstract 3D
+    //
+    // Solid, raised panels: a soft top-to-bottom gradient, a lit bevel on the top edge, a shaded
+    // lower edge and a faint glow from the top, like lit matte plastic.
+
+    private final Paint body = new Paint(Paint.ANTI_ALIAS_FLAG), bevel = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private android.graphics.Path topEdge, lowEdge;
+    private int solidW = -1, solidH = -1;
+
+    private void drawSolid3d(Canvas c) {
+        if (liquidOnly) return;
+        int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        float r = Math.min(radius, h / 2f);
+        rect.set(0, 0, w, h);
+        if (solidW != w || solidH != h) {
+            solidW = w;
+            solidH = h;
+            boolean deep = style == DEEP;
+            int top = deep ? 0xF5222637 : style == LIGHT ? 0xFF4A5068 : 0xFF363B52;
+            int bottom = deep ? 0xF5121420 : style == LIGHT ? 0xFF2C3044 : 0xFF1B1E2C;
+            body.setShader(new LinearGradient(0, 0, 0, h, top, bottom, Shader.TileMode.CLAMP));
+            float o = Math.max(1.5f, Ui.density * 1.2f);
+            android.graphics.Path a = new android.graphics.Path(), b = new android.graphics.Path();
+            a.addRoundRect(new RectF(0, 0, w, h), r, r, android.graphics.Path.Direction.CW);
+            b.addRoundRect(new RectF(0, o, w, h + o), r, r, android.graphics.Path.Direction.CW);
+            a.op(b, android.graphics.Path.Op.DIFFERENCE);
+            topEdge = a;
+            android.graphics.Path a2 = new android.graphics.Path(), b2 = new android.graphics.Path();
+            a2.addRoundRect(new RectF(0, 0, w, h), r, r, android.graphics.Path.Direction.CW);
+            b2.addRoundRect(new RectF(0, -o * 1.6f, w, h - o * 1.6f), r, r, android.graphics.Path.Direction.CW);
+            a2.op(b2, android.graphics.Path.Op.DIFFERENCE);
+            lowEdge = a2;
+        }
+        c.drawRoundRect(rect, r, r, body);
+        // Light falling on the upper part of the surface.
+        flat.setShader(new android.graphics.RadialGradient(w * 0.3f, -h * 0.2f, Math.max(w, h) * 0.9f,
+                0x1FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        flat.setColor(0xFFFFFFFF);
+        c.drawRoundRect(rect, r, r, flat);
+        flat.setShader(null);
+        bevel.setStyle(Paint.Style.FILL);
+        bevel.setColor(0x59FFFFFF);
+        c.drawPath(topEdge, bevel);
+        bevel.setColor(0x73000000);
+        c.drawPath(lowEdge, bevel);
     }
 
     private void drawPhoto(Canvas c, Bitmap b, boolean isSource, int alpha, int sw, int sh, float r) {

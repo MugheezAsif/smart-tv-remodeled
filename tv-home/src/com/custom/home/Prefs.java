@@ -61,20 +61,29 @@ final class Prefs {
     static final Option WP_MOTION = new Option("wp_motion", "Motion", true,
             new String[]{"zoom", "still"}, new String[]{"Gentle zoom", "Still"});
     static final Option CLOCK = new Option("clock_style", "Style", true,
-            new String[]{"large", "stacked", "analogue", "words", "off"},
-            new String[]{"Large", "Stacked", "Analogue", "In words", "Hidden"});
+            new String[]{"large", "stacked", "bold", "minimal", "seconds", "outline", "analogue", "words", "off"},
+            new String[]{"Large", "Stacked", "Bold", "Minimal", "With seconds", "Outline", "Analogue", "In words", "Hidden"});
+    static final Option CLOCK_SIZE = new Option("clock_size", "Size", true,
+            new String[]{"normal", "small", "large"}, new String[]{"Normal", "Small", "Large"});
+    static final Option CLOCK_COLOUR = new Option("clock_colour", "Colour", true,
+            new String[]{"white", "warm", "ice", "mint", "rose"}, new String[]{"White", "Warm", "Ice", "Mint", "Rose"});
     static final Option CLOCK_24 = new Option("clock_24", "Time format", true,
             new String[]{"auto", "24", "12"}, new String[]{"Like the TV", "24-hour", "12-hour"});
-    static final Option DATE = new Option("date", "Date", true, new String[]{"on", "off"}, new String[]{"Shown", "Hidden"});
+    static final Option DATE = new Option("date", "Date", true,
+            new String[]{"on", "short", "numeric", "off"}, new String[]{"Saturday 12 December", "Sat 12 Dec", "12/12", "Hidden"});
     static final Option GREETING = new Option("greeting", "Greeting", true, new String[]{"on", "off"}, new String[]{"Shown", "Hidden"});
     static final Option DOCK_SIZE = new Option("dock_size", "Size", true,
             new String[]{"large", "compact"}, new String[]{"Large", "Compact"});
     static final Option DOCK_NAMES = new Option("dock_names", "Names under tiles", true,
             new String[]{"off", "on"}, new String[]{"Hidden", "Shown"});
+    static final Option FOCUS_TEXT = new Option("focus_text", "App name above the dock", true,
+            new String[]{"full", "name", "off"}, new String[]{"Name and hint", "Name only", "Hidden"});
+    static final Option FAV_LABEL = new Option("fav_label", "\u201CFavourites\u201D label", true,
+            new String[]{"on", "off"}, new String[]{"Shown", "Hidden"});
     static final Option WIDGETS_ON = new Option("widgets_on", "Widgets", true,
             new String[]{"on", "off"}, new String[]{"Shown", "Hidden"});
     static final Option GLASS = new Option("glass", "Glass", false,
-            new String[]{"frosted", "liquid", "clear", "solid"}, new String[]{"Frosted", "Liquid glass", "Clear", "Solid (fastest)"});
+            new String[]{"frosted", "liquid", "clear", "solid", "solid3d"}, new String[]{"Frosted", "Liquid glass", "Clear", "Solid (fastest)", "Abstract 3D"});
     static final Option GLOW = new Option("glow", "Ambient glow", false, new String[]{"on", "off"}, new String[]{"On", "Off"});
     static final Option TEXT = new Option("text", "Text size", false,
             new String[]{"normal", "large"}, new String[]{"Normal", "Large"});
@@ -98,8 +107,8 @@ final class Prefs {
 
     static final Section[] SECTIONS = {
             new Section("Wallpaper", new Option[]{WP_SET, WP_EVERY, WP_MOTION}, ACTION_PHONE),
-            new Section("Clock", new Option[]{CLOCK, CLOCK_24, DATE, GREETING}),
-            new Section("Dock", new Option[]{DOCK_SIZE, DOCK_NAMES}),
+            new Section("Clock", new Option[]{CLOCK, CLOCK_SIZE, CLOCK_COLOUR, CLOCK_24, DATE, GREETING}),
+            new Section("Dock", new Option[]{DOCK_SIZE, DOCK_NAMES, FOCUS_TEXT, FAV_LABEL}),
             new Section("Widgets", new Option[]{WIDGETS_ON}, ACTION_WIDGETS),
             new Section("Look and sound", new Option[]{GLASS, GLOW, TEXT, SOUNDS, MOTION}),
             new Section("Night", new Option[]{EYE, EYE_WARMTH}),
@@ -145,7 +154,7 @@ final class Prefs {
 
     /** Applied once at start-up (and after changes) to the drawing switches in Ui. */
     static void applyGlobals(Context c) {
-        Ui.glassMode = is(c, GLASS, "clear") ? 1 : is(c, GLASS, "solid") ? 2 : is(c, GLASS, "liquid") ? 3 : 0;
+        Ui.glassMode = is(c, GLASS, "clear") ? 1 : is(c, GLASS, "solid") ? 2 : is(c, GLASS, "liquid") ? 3 : is(c, GLASS, "solid3d") ? 4 : 0;
         Ui.glow = is(c, GLOW, "on");
         Ui.textScale = is(c, TEXT, "large") ? 1.15f : 1f;
         Ui.reduceMotion = is(c, MOTION, "reduced");

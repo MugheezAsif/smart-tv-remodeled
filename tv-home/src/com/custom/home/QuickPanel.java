@@ -353,6 +353,31 @@ final class QuickPanel extends FrameLayout {
             grid.add(bt);
         }
 
+        if (!kids) {
+            // The TV's built-in receivers: Apple AirPlay (Mac, iPhone, iPad) and Miracast
+            // (Windows, Android). OK: how to connect, or the switch if AirPlay is off.
+            // Hold OK: Miracast's own "waiting for a device" screen.
+            Tile share = new Tile(c, "Screen share", null);
+            share.refresh = () -> {
+                ScreenShare.check(c, share::update);
+                share.value.setText(ScreenShare.airplayOn == null ? "Checking…"
+                        : ScreenShare.airplayOn ? "AirPlay on  ·  hold OK for Windows"
+                        : "AirPlay is off  ·  OK to turn on");
+            };
+            share.active = () -> Boolean.TRUE.equals(ScreenShare.airplayOn);
+            share.setOnClickListener(v -> {
+                Sounds.pop();
+                if (Boolean.TRUE.equals(ScreenShare.airplayOn)) {
+                    share.value.setText("On a Mac: Control Centre › Screen Mirroring › " + ScreenShare.tvName(c));
+                } else {
+                    svc.openTvSettings();
+                    ScreenShare.say(c, "Turn on AirPlay: System › AirPlay and HomeKit Settings › Apple AirPlay and HomeKit");
+                }
+            });
+            share.setOnLongClickListener(v -> { svc.closePanel(); ScreenShare.openMiracast(c); return true; });
+            grid.add(share);
+        }
+
         Tile eye = new Tile(c, "Eye comfort", () -> Prefs.step(c, Prefs.EYE, 1));
         eye.refresh = () -> eye.value.setText(Prefs.label(c, Prefs.EYE)
                 + (Prefs.is(c, Prefs.EYE, "sunset") ? (TvService.eyeOnNow(c) ? " · on now" : " · off now") : ""));

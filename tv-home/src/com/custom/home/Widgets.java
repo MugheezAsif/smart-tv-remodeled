@@ -275,7 +275,7 @@ final class Widgets {
         private void paintSky(Canvas cv, int w, int h) {
             if (w <= 0 || h <= 0) return;
             // How much of the sky shows: liquid glass stays clearest, solid is fully coloured.
-            int alpha = Ui.glassMode == 3 ? 150 : Ui.glassMode == 2 ? 255 : Ui.glassMode == 1 ? 165 : 185;
+            int alpha = Ui.glassMode == 3 ? 150 : Ui.glassMode == 2 || Ui.glassMode == 4 ? 255 : Ui.glassMode == 1 ? 165 : 185;
             int[] sk = skyColours();
             float r = Ui.dp(15.4f);
             skyRect.set(0, 0, w, h);
