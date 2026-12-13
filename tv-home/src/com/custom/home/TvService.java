@@ -140,6 +140,30 @@ public class TvService extends AccessibilityService implements Store.Listener {
 
     private static int dashKey = -2, quickKey = -2;
 
+    /**
+     * Android switches this service off now and then (after an app update or a force stop), and
+     * then the remote's settings button no longer opens quick settings. Home calls this when it
+     * comes to the front and switches the service back on (needs WRITE_SECURE_SETTINGS, granted
+     * once over adb).
+     */
+    static void ensureEnabled(android.content.Context c) {
+        try {
+            String me = new android.content.ComponentName(c, TvService.class).flattenToString();
+            android.content.ContentResolver r = c.getContentResolver();
+            String on = android.provider.Settings.Secure.getString(r, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            boolean listed = false;
+            if (on != null) for (String s : on.split(":")) if (s.equalsIgnoreCase(me)) listed = true;
+            boolean master = android.provider.Settings.Secure.getInt(r, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1;
+            if (listed && master) return;
+            if (!listed) android.provider.Settings.Secure.putString(r, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                    on == null || on.isEmpty() ? me : on + ":" + me);
+            android.provider.Settings.Secure.putInt(r, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+            android.util.Log.i("TvService", "switched the service back on");
+        } catch (Throwable e) {
+            android.util.Log.w("TvService", "could not switch the service on", e);
+        }
+    }
+
     /** The remote's settings (gear) button, which this TV reports as NOTIFICATION, its quick menu key, or Settings. */
     static boolean isPanelKey(int c) {
         if (dashKey == -2) {

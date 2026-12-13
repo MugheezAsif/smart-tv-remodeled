@@ -965,6 +965,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     protected void onResume() {
         super.onResume();
         resumed = true;
+        final android.content.Context app = getApplicationContext();
+        Store.BG.execute(() -> TvService.ensureEnabled(app));
         inFront = true;
         if (!safe) {
             menu.refreshStatus();
