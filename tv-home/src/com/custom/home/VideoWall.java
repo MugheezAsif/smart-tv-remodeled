@@ -75,6 +75,13 @@ final class VideoWall {
 
     /** Download on the calling (background) thread. True when the file is ready. */
     static boolean download(Context c, Clip k, Progress p) {
+        // One download per file at a time: the background fetch and a choice in Customise can overlap.
+        synchronized (("video:" + k.id + uhd(c)).intern()) {
+            return fetch(c, k, p);
+        }
+    }
+
+    private static boolean fetch(Context c, Clip k, Progress p) {
         File out = file(c, k), tmp = new File(out.getPath() + ".part");
         if (out.length() > 0) return true;
         HttpURLConnection h = null;
@@ -105,7 +112,64 @@ final class VideoWall {
         }
     }
 
-    /** The clip's first frame at interface size: the still behind the video, and the glass's source. */
+    /**
+     * The clip's first frame, shipped with the app (assets/videos/ID.jpg, 1920 x 1080): the still
+     * shown until the video starts, the glass's source, and the picture card in Customise.
+     * sample 1 for full size, 4 for a card.
+     */
+    static Bitmap poster(Context c, Clip k, int sample) {
+        try (InputStream in = c.getAssets().open("videos/" + k.id + ".jpg")) {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = sample;
+            o.inMutable = true;
+            return android.graphics.BitmapFactory.decodeStream(in, null, o);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------- downloading every clip ahead
+
+    private static final java.util.concurrent.ExecutorService fetcher = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "video-fetch");
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+    private static volatile boolean fetching;
+    static volatile int ready, total;
+
+    /**
+     * Fetch every clip in the chosen quality in the background, so any of them plays at once when
+     * picked. Called when Home starts and when the quality changes; files already here are skipped.
+     */
+    static void prefetchAll(Context c) {
+        final Context app = c.getApplicationContext();
+        if (fetching) return;
+        fetching = true;
+        fetcher.execute(() -> {
+            try {
+                List<Clip> all = clips(app);
+                total = all.size();
+                // A few passes: if the quality changes half way, the clips already passed are fetched again.
+                for (int pass = 0; pass < 3; pass++) {
+                    int n = 0;
+                    for (Clip k : all) if (have(app, k)) n++;
+                    ready = n;
+                    if (n == all.size()) break;
+                    for (Clip k : all) {
+                        if (have(app, k)) continue;
+                        if (download(app, k, null)) ready = Math.min(all.size(), ready + 1);
+                        Store.changed("videos");
+                    }
+                }
+            } finally {
+                fetching = false;
+                Store.changed("videos");
+            }
+        });
+    }
+
+    /** The first frame from the file itself, when no still ships with the app. */
     static Bitmap poster(File f) {
         MediaMetadataRetriever r = new MediaMetadataRetriever();
         try {
@@ -131,6 +195,8 @@ final class VideoWall {
     static final class Player implements SurfaceHolder.Callback {
         final SurfaceView view;
         private MediaPlayer mp;
+        private Tunnel tunnel;
+        private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         private File file;
         private boolean surface, wantPlay;
         Runnable onFirstFrame;
@@ -149,12 +215,14 @@ final class VideoWall {
 
         void pause() {
             wantPlay = false;
+            if (tunnel != null) tunnel.pause();
             try { if (mp != null && mp.isPlaying()) mp.pause(); } catch (Exception ignored) { }
         }
 
         void resume() {
             wantPlay = true;
-            if (mp == null) open();
+            if (tunnel != null) tunnel.resume();
+            else if (mp == null) open();
             else try { mp.start(); } catch (Exception ignored) { }
         }
 
@@ -165,7 +233,24 @@ final class VideoWall {
         }
 
         private void open() {
-            if (!surface || file == null || mp != null) return;
+            if (!surface || file == null || mp != null || tunnel != null) return;
+            // The tunneled path first: frames go straight to the video hardware (smooth in 4K).
+            Tunnel t = new Tunnel(view.getContext(), file, view.getHolder().getSurface());
+            final Runnable first = onFirstFrame;
+            final boolean[] fired = {false};
+            Runnable once = () -> ui.post(() -> {
+                if (fired[0] || tunnel == null) return;
+                fired[0] = true;
+                if (first != null) first.run();
+            });
+            t.onFirstFrame = once;
+            if (t.start()) {
+                android.util.Log.i("Tunnel", "tunneled " + file.getName());
+                tunnel = t;
+                ui.postDelayed(once, 1500);   // in case the TV doesn't report rendered frames
+                if (!wantPlay) t.pause();
+                return;
+            }
             try {
                 MediaPlayer m = new MediaPlayer();
                 m.setDataSource(file.getPath());
@@ -187,6 +272,7 @@ final class VideoWall {
         }
 
         private void close() {
+            if (tunnel != null) { tunnel.release(); tunnel = null; }
             if (mp != null) {
                 try { mp.release(); } catch (Exception ignored) { }
                 mp = null;

@@ -967,6 +967,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         resumed = true;
         final android.content.Context app = getApplicationContext();
         Store.BG.execute(() -> TvService.ensureEnabled(app));
+        VideoWall.prefetchAll(app);
         inFront = true;
         if (!safe) {
             menu.refreshStatus();
@@ -1355,6 +1356,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private void onPref(String key) {
         switch (key) {
             case "wp_set": case "wp_every": case "wp_motion": case "wp_video": case "wp_video_q":
+                if (key.equals("wp_video_q")) VideoWall.prefetchAll(this);
                 applyWallpaperPrefs();
                 break;
             case "clock_style": case "clock_24": case "date": case "greeting": case "clock_size": case "clock_colour":

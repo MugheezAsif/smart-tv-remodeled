@@ -302,6 +302,7 @@ final class CustomisePage extends Page {
             if (has) {
                 setStripOption(null);
                 stripTitle.setText(title(active.section) + "  ›  " + action);
+                stripNote.setText("");
                 stripHint.setText("OK to open");
             }
         });
@@ -353,6 +354,10 @@ final class CustomisePage extends Page {
                     .setDuration(on ? 240 : 160).setInterpolator(EASE).start();
         }
     }
+
+    private Glide.Horizontal stripScroll;
+    private static final float STRIP_PAD = 12;
+    private TextView stripNote;
 
     CustomisePage(Context c, Page.Host host, Listener listener) {
         super(c, host, "Customise");
@@ -459,9 +464,32 @@ final class CustomisePage extends Page {
         strip.setOrientation(LinearLayout.HORIZONTAL);
         strip.setClipChildren(false);
         strip.setClipToPadding(false);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Ui.dp(74));
-        slp.topMargin = Ui.dp(10);
-        below.addView(strip, slp);
+        // Long rows of choices (12 videos, 8 photo sets) scroll to keep the one in focus in view.
+        stripScroll = new Glide.Horizontal(c);
+        stripScroll.followFocus = false;
+        stripScroll.setHorizontalScrollBarEnabled(false);
+        stripScroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        stripScroll.setHorizontalFadingEdgeEnabled(true);
+        stripScroll.setFadingEdgeLength(Ui.dp(22));
+        stripScroll.setClipToPadding(false);
+        stripScroll.setClipChildren(false);   // the frame around it does the clipping
+        // Room for the lit card (it grows a little) and its tick, on every side.
+        stripScroll.setPadding(Ui.dp(STRIP_PAD), Ui.dp(9), Ui.dp(STRIP_PAD), Ui.dp(4));
+        stripScroll.addView(strip, new LayoutParams(-2, Ui.dp(74)));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(PREVIEW_W + 2 * STRIP_PAD), Ui.dp(87));
+        slp.topMargin = Ui.dp(1);
+        slp.leftMargin = -Ui.dp(STRIP_PAD);   // the cards still line up with the preview's edges
+        // Its own frame clips the strip to the preview's width (the column around it doesn't clip,
+        // so lit cards can grow); the padding above leaves room for the lit card and its tick.
+        FrameLayout stripClip = new FrameLayout(c);
+        stripClip.setClipChildren(true);
+        stripClip.addView(stripScroll, new LayoutParams(-1, -1));
+        below.addView(stripClip, slp);
+        stripNote = new TextView(c);
+        Ui.text(stripNote, 9.6f, 400, 0x99FFFFFF);
+        stripNote.setPadding(0, Ui.dp(6), 0, 0);
+        stripNote.setMaxLines(2);
+        below.addView(stripNote);
         LayoutParams blp = new LayoutParams(Ui.dp(PREVIEW_W), -2);
         blp.leftMargin = Ui.dp(PREVIEW_X);
         blp.topMargin = Ui.dp(PREVIEW_Y + PREVIEW_H + 16);
@@ -505,8 +533,10 @@ final class CustomisePage extends Page {
         if (s == null) {
             stripTitle.setText(ACTION_TV_SETTINGS);
             stripHint.setText("The TV's own picture, sound and network settings");
+            stripNote.setText("");
             return;
         }
+        stripNote.setText(groupNote(s));
         stripTitle.setText(title(s));
         stripHint.setText("OK to change");
         int n = s.options.length + s.actions.length;
@@ -608,7 +638,8 @@ final class CustomisePage extends Page {
         Prefs.Option o = ch.row.option;
         stripTitle.setText(title(active.section) + "  ›  " + o.label);
         stripHint.setText(okOnly(o) ? "OK to choose" : ch.chosen() ? "In use" : "Trying it in a moment · OK to keep");
-        setStripOption(isPicture(o) ? o : null);
+        setStripOption(o);
+        stripNote.setText(note(getContext(), o));
         refreshStripMarks();
         cancelTry();
         if (!okOnly(o) && !ch.chosen()) {
@@ -631,8 +662,49 @@ final class CustomisePage extends Page {
         refreshStripMarks();
     }
 
-    private static boolean isPicture(Prefs.Option o) {
-        return o == Prefs.WP_SET || o == Prefs.ART_SET || o == Prefs.CLOCK;
+    /** One line on what a group holds, under its summary cards. */
+    private static String groupNote(Prefs.Section s) {
+        switch (s.title) {
+            case "Wallpaper": return "4K photos, Abstract 3D, and video wallpapers that loop silently.";
+            case "Clock": return "Style, size and colour of the clock, and the line under it.";
+            case "Dock": return "Your favourite apps along the bottom of Home.";
+            case "Widgets": return "The cards on the right of Home, in three sizes.";
+            case "Look and sound": return "Glass style, glow, text size and the sounds as you move.";
+            case "Night": return "A warm tint that is easier on the eyes after dark.";
+            case "Art mode": return "Full-screen photos when the TV is idle.";
+            case "People": return "Who's watching: each person keeps their own Home.";
+            default: return "";
+        }
+    }
+
+    /** One line on what a setting does, under its choices. */
+    static String note(Context c, Prefs.Option o) {
+        if (o == Prefs.WP_SET) return "Photos are 3840 × 2160. Follow time of day changes the set with dawn, day, dusk and night.";
+        if (o == Prefs.WP_VIDEO) {
+            int r = VideoWall.ready, t = VideoWall.total;
+            return "A moving wallpaper that loops silently and plays on the TV's video hardware."
+                    + (t > 0 && r < t ? "  Getting them ready: " + r + " of " + t + "." : "  All are on the TV, ready to play.");
+        }
+        if (o == Prefs.WP_VIDEO_Q) return "4K plays the full 3840 × 2160 clip. HD uses a quarter of the storage and the TV scales it up.";
+        if (o == Prefs.WP_EVERY) return "How often a new photo fades in.";
+        if (o == Prefs.WP_MOTION) return "Each new photo settles in with a slow zoom, or appears still.";
+        if (o == Prefs.CLOCK) return "The clock at the top left of Home.";
+        if (o == Prefs.CLOCK_SIZE) return "Small leaves more of the wallpaper in view.";
+        if (o == Prefs.CLOCK_COLOUR) return "A soft tint for the clock and date.";
+        if (o == Prefs.CLOCK_24) return "Like the TV follows the TV's own time settings.";
+        if (o == Prefs.DATE || o == Prefs.GREETING) return "The line under the clock.";
+        if (o == Prefs.DOCK_SIZE) return "Compact fits more apps in a row.";
+        if (o == Prefs.FOCUS_TEXT) return "The app name and hint above the dock while you move along it.";
+        if (o == Prefs.WIDGET_SIZE) return "Large is easier to read from across the room.";
+        if (o == Prefs.WIDGETS_ON) return "The cards on the right of Home. Choose which ones with Choose widgets.";
+        if (o == Prefs.GLASS) return "How panels and widgets look over the wallpaper. Solid is lightest for the TV.";
+        if (o == Prefs.GLOW) return "A soft light from the app in focus.";
+        if (o == Prefs.TEXT) return "Larger text across Home and the menus. Home restarts to apply it.";
+        if (o == Prefs.SOUNDS) return "The sound as you move around.";
+        if (o == Prefs.MOTION) return "Reduced turns off zooms and slides.";
+        if (o == Prefs.EYE || o == Prefs.EYE_WARMTH) return "A warm tint that is easier on the eyes at night.";
+        if (o.key.startsWith("art_")) return "Art mode shows photos full screen when the TV is idle.";
+        return "";
     }
 
     /** Show pictures of one option's choices under the preview (null: none). */
@@ -643,10 +715,17 @@ final class CustomisePage extends Page {
         if (o == null) return;
         for (int i = 0; i < o.values.length; i++) {
             Card card = new Card(getContext());
-            if (o == Prefs.CLOCK) clockChoice(card, o.values[i], o.labels[i]);
-            else photoChoice(card, o.values[i], o.labels[i]);
+            String v = o.values[i], l = o.labels[i];
+            if (o == Prefs.CLOCK) clockChoice(card, v, l);
+            else if (o == Prefs.WP_SET || o == Prefs.ART_SET) photoChoice(card, v, l);
+            else if (o == Prefs.WP_VIDEO) videoChoice(card, v, l);
+            else if (o == Prefs.GLASS) glassChoice(card, v, l);
+            else if (o == Prefs.CLOCK_COLOUR) colourChoice(card, v, l);
+            else if (o == Prefs.CLOCK_SIZE || o == Prefs.WIDGET_SIZE || o == Prefs.DOCK_SIZE) sizeChoice(card, o, v, l);
+            else textChoice(card, l);
             addCard(card, o.values.length);
         }
+        stripScroll.scrollTo(0, 0);
     }
 
     /** Light the picture of the choice in focus; tick the one in use. */
@@ -659,6 +738,11 @@ final class CustomisePage extends Page {
             Card card = (Card) strip.getChildAt(i);
             String v = stripOption.values[i];
             card.lit(v.equals(focused));
+            if (v.equals(focused)) {
+                final Card lit = card;
+                lit.post(() -> stripScroll.glide.reveal(lit.getLeft(), lit.getRight(),
+                        stripScroll.getWidth() - stripScroll.getPaddingLeft() - stripScroll.getPaddingRight(), Ui.dp(40)));
+            }
             View t = card.findViewWithTag("tick");
             if (v.equals(cur) && t == null) {
                 View tk = tick(getContext());
@@ -715,6 +799,195 @@ final class CustomisePage extends Page {
                 img.animate().alpha(1f).setDuration(220).start();
             });
         });
+    }
+
+    /** A full-bleed picture with the choice's name over a shade at the bottom. */
+    private ImageView picture(Card card, String label) {
+        Context c = getContext();
+        final ImageView img = new ImageView(c);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        img.setClipToOutline(true);
+        img.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline out) {
+                out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dp(11.5f));
+            }
+        });
+        card.addView(img, new LayoutParams(-1, -1));
+        View shade = new View(c);
+        GradientDrawable sh = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0x99000000, 0});
+        sh.setCornerRadii(new float[]{0, 0, 0, 0, Ui.dp(11.5f), Ui.dp(11.5f), Ui.dp(11.5f), Ui.dp(11.5f)});
+        shade.setBackground(sh);
+        card.addView(shade, new LayoutParams(-1, Ui.dp(34), Gravity.BOTTOM));
+        TextView t = new TextView(c);
+        t.setText(label);
+        Ui.text(t, 9.6f, 550, Ui.INK);
+        t.setShadowLayer(Ui.dp(3), 0, Ui.dp(1), 0xCC000000);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        LayoutParams tlp = new LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.START);
+        tlp.leftMargin = Ui.dp(7);
+        tlp.rightMargin = Ui.dp(5);
+        tlp.bottomMargin = Ui.dp(5);
+        card.addView(t, tlp);
+        return img;
+    }
+
+    /** Load a thumbnail off the main thread and fade it in. */
+    private void load(final ImageView img, final java.util.concurrent.Callable<Bitmap> job) {
+        Store.BG.execute(() -> {
+            Bitmap got = null;
+            try { got = job.call(); } catch (Exception ignored) { }
+            final Bitmap b = got;
+            if (b == null) return;
+            Store.UI.post(() -> {
+                if (!open || !img.isAttachedToWindow()) { b.recycle(); return; }
+                thumbs.add(b);
+                img.setImageBitmap(b);
+                img.setAlpha(0f);
+                img.animate().alpha(1f).setDuration(220).start();
+            });
+        });
+    }
+
+    /** A small label in a dark pill on a card's top-left corner ("4K", "Getting ready"). */
+    private void badge(Card card, String text) {
+        TextView b = new TextView(getContext());
+        b.setText(text);
+        Ui.text(b, 7.7f, 650, Ui.INK);
+        b.setPadding(Ui.dp(5), Ui.dp(1.5f), Ui.dp(5), Ui.dp(1.5f));
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(Ui.dp(99));
+        g.setColor(0x99000000);
+        b.setBackground(g);
+        LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+        lp.leftMargin = Ui.dp(6);
+        lp.topMargin = Ui.dp(6);
+        card.addView(b, lp);
+    }
+
+    /** A video wallpaper: its first frame, with its quality, or that it is still on its way. */
+    private void videoChoice(Card card, String id, String label) {
+        Context c = getContext();
+        final Context app = c.getApplicationContext();
+        if (id.equals("off")) {
+            ImageView img = picture(card, "Photos");
+            final Photos.Photo p = photos.sample(Prefs.get(c, Prefs.WP_SET));
+            if (p != null) load(img, () -> Photos.decode(app, p.id, 16, Bitmap.Config.ARGB_8888));
+            return;
+        }
+        final VideoWall.Clip k = VideoWall.find(c, id);
+        ImageView img = picture(card, label);
+        if (k == null) return;
+        load(img, () -> VideoWall.poster(app, k, 4));
+        badge(card, VideoWall.have(app, k) ? (VideoWall.uhd(app) ? "4K" : "HD") + " · " + k.fps + " fps" : "Getting ready");
+    }
+
+    /** A glass style: a small panel drawn the way that style draws widgets, over a photo. */
+    private void glassChoice(Card card, final String style, String label) {
+        Context c = getContext();
+        final Context app = c.getApplicationContext();
+        ImageView img = picture(card, label);
+        final Photos.Photo p = photos.sample(Prefs.get(c, Prefs.WP_SET));
+        if (p != null) load(img, () -> Photos.decode(app, p.id, 16, Bitmap.Config.ARGB_8888));
+        Widget.Draw d = new Widget.Draw(c, (cv, w, h, paint) -> {
+            float l = w * 0.2f, t = h * 0.14f, r = w * 0.8f, b = h * 0.62f, rad = Ui.dp(6);
+            android.graphics.RectF box = new android.graphics.RectF(l, t, r, b);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(null);
+            switch (style) {
+                case "frosted": paint.setColor(0x59D8DEE8); break;
+                case "liquid": paint.setColor(0x1FFFFFFF); break;
+                case "clear": paint.setColor(0x14FFFFFF); break;
+                case "solid": paint.setColor(0xF2232633); break;
+                default:
+                    paint.setShader(new android.graphics.LinearGradient(0, t, 0, b, 0xFF4A5068, 0xFF1B1E2C, android.graphics.Shader.TileMode.CLAMP));
+            }
+            cv.drawRoundRect(box, rad, rad, paint);
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Ui.dp(0.8f));
+            if (style.equals("liquid")) {
+                paint.setColor(0xCCFFFFFF);
+                cv.drawRoundRect(box, rad, rad, paint);
+                paint.setColor(0x66FFFFFF);
+                cv.drawLine(l + rad, t + Ui.dp(2), r - rad, t + Ui.dp(2), paint);
+            } else if (style.equals("solid3d")) {
+                paint.setColor(0x59FFFFFF);
+                cv.drawLine(l + rad, t + Ui.dp(0.6f), r - rad, t + Ui.dp(0.6f), paint);
+                paint.setColor(0x73000000);
+                cv.drawLine(l + rad, b - Ui.dp(0.6f), r - rad, b - Ui.dp(0.6f), paint);
+            } else if (!style.equals("solid")) {
+                paint.setColor(style.equals("clear") ? 0x40FFFFFF : 0x4DFFFFFF);
+                cv.drawRoundRect(box, rad, rad, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xE6FFFFFF);
+            cv.drawRoundRect(new android.graphics.RectF(l + Ui.dp(5), t + Ui.dp(5), l + (r - l) * 0.45f, t + Ui.dp(8)), Ui.dp(2), Ui.dp(2), paint);
+            paint.setColor(0x80FFFFFF);
+            cv.drawRoundRect(new android.graphics.RectF(l + Ui.dp(5), t + Ui.dp(11), l + (r - l) * 0.7f, t + Ui.dp(13.5f)), Ui.dp(2), Ui.dp(2), paint);
+        });
+        card.addView(d, 1, new LayoutParams(-1, -1));
+    }
+
+    /** The time drawn in one of the clock colours. */
+    private void colourChoice(Card card, final String colour, final String label) {
+        card.fill.setColor(0x40000000);
+        final int ink = HomeActivity.clockInk(colour);
+        card.addView(new Widget.Draw(getContext(), (cv, w, h, p) -> {
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(ink);
+            p.setTypeface(Ui.inter(getContext(), 500, true));
+            p.setTextSize(h * 0.36f);
+            fit(p, "19:42", w);
+            cv.drawText("19:42", w / 2f, h * 0.52f, p);
+            p.setAlpha(170);
+            p.setColor(0xAAFFFFFF);
+            p.setTypeface(Ui.inter(getContext(), 500, false));
+            p.setTextSize(Ui.dp(9.6f) * Ui.textScale);
+            cv.drawText(label, w / 2f, h - Ui.dp(8), p);
+        }), new LayoutParams(-1, -1));
+    }
+
+    /**
+     * A sketch of Home with the part being sized (clock, widgets or dock) drawn bright at that
+     * size and the rest faint, so the difference between the sizes shows at a glance.
+     */
+    private void sizeChoice(Card card, final Prefs.Option o, final String v, final String label) {
+        card.fill.setColor(0x40000000);
+        final float k = v.equals("small") || v.equals("compact") ? 0.78f : v.equals("large") ? (o == Prefs.DOCK_SIZE ? 1f : 1.24f) : 1f;
+        final float dockK = o == Prefs.DOCK_SIZE ? (v.equals("compact") ? 0.8f : 1f) : 1f;
+        card.addView(new Widget.Draw(getContext(), (cv, w, h, p) -> {
+            float sw = h * 1.2f, sh = sw * 9 / 16f, x0 = (w - sw) / 2f, y0 = Ui.dp(7);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Ui.dp(0.7f));
+            p.setColor(0x40FFFFFF);
+            cv.drawRoundRect(new android.graphics.RectF(x0, y0, x0 + sw, y0 + sh), Ui.dp(3), Ui.dp(3), p);
+            p.setStyle(Paint.Style.FILL);
+            int on = 0xF2FFFFFF, off = 0x40FFFFFF;
+            // Clock
+            float ck = o == Prefs.CLOCK_SIZE ? k : 1f;
+            p.setColor(o == Prefs.CLOCK_SIZE ? on : off);
+            cv.drawRoundRect(new android.graphics.RectF(x0 + sw * 0.06f, y0 + sh * 0.1f, x0 + sw * (0.06f + 0.16f * ck), y0 + sh * (0.1f + 0.24f * ck)), 2, 2, p);
+            // Widgets
+            float wk = o == Prefs.WIDGET_SIZE ? k : 1f;
+            p.setColor(o == Prefs.WIDGET_SIZE ? on : off);
+            float ww = sw * 0.22f * wk, wh = sh * 0.2f * wk, wx = x0 + sw * 0.95f - ww;
+            cv.drawRoundRect(new android.graphics.RectF(wx, y0 + sh * 0.1f, wx + ww, y0 + sh * 0.1f + wh), 3, 3, p);
+            cv.drawRoundRect(new android.graphics.RectF(wx, y0 + sh * 0.14f + wh, wx + ww, y0 + sh * 0.14f + 2 * wh), 3, 3, p);
+            // Dock
+            p.setColor(o == Prefs.DOCK_SIZE ? on : off);
+            float tile = sh * 0.13f * dockK, gap = tile * 0.3f, dy = y0 + sh * 0.92f - tile;
+            for (int i = 0; i < 7; i++) {
+                float tx = x0 + sw * 0.06f + i * (tile + gap);
+                if (tx + tile > x0 + sw * 0.94f) break;
+                cv.drawRoundRect(new android.graphics.RectF(tx, dy, tx + tile, dy + tile), 2, 2, p);
+            }
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setColor(0xAAFFFFFF);
+            p.setTypeface(Ui.inter(getContext(), 500, false));
+            p.setTextSize(Ui.dp(9.6f) * Ui.textScale);
+            cv.drawText(label, w / 2f, h - Ui.dp(7), p);
+        }), new LayoutParams(-1, -1));
     }
 
     private static java.io.File firstPhoneFile(Context c) {
@@ -832,8 +1105,9 @@ final class CustomisePage extends Page {
     }
 
     private void addCard(Card card, int n) {
-        float gap = n > 7 ? 7f : 11.5f;
-        float w = Math.min(150, Math.max(56, (PREVIEW_W - gap * (n - 1)) / n));
+        float gap = n > 6 ? 9f : 11.5f;
+        // Up to six fill the width; longer rows keep a picture-shaped card and scroll.
+        float w = n > 6 ? 118 : Math.min(150, Math.max(56, (PREVIEW_W - gap * (n - 1)) / n));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(w), -1);
         if (strip.getChildCount() > 0) lp.leftMargin = Ui.dp(gap);
         strip.addView(card, lp);

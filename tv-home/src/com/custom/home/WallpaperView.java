@@ -85,7 +85,8 @@ public class WallpaperView extends FrameLayout {
                 }
             });
             final java.io.File f = VideoWall.file(app, k);
-            final Bitmap poster = ok ? VideoWall.poster(f) : null;
+            Bitmap still = VideoWall.poster(app, k, 1);
+            final Bitmap poster = !ok ? null : still != null ? still : VideoWall.poster(f);
             final Bitmap[] sharp = new Bitmap[1];
             final Bitmap b = poster != null ? prepare(sharp, poster) : null;
             Bitmap small = b != null && sharp[0] != null ? Bitmap.createScaledBitmap(sharp[0], 240, 135, true) : null;

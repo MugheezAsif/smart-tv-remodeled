@@ -64,7 +64,7 @@ final class Prefs {
             new String[]{"Off (photos)", "Aurora", "Starry sky", "Alps at night", "Sunrise lake", "Forest sunrise", "Mountain sunset",
                     "Golden field", "Beach at dusk", "Storm clouds", "Ocean from above", "Sea turtle", "Abstract ribbon"});
     static final Option WP_VIDEO_Q = new Option("wp_video_q", "Video quality", true,
-            new String[]{"smooth", "4k"}, new String[]{"Smooth", "Full 4K"});
+            new String[]{"4k", "smooth"}, new String[]{"4K", "HD"});
     static final Option WP_EVERY = new Option("wp_every", "Change every", true,
             new String[]{"120", "60", "300", "900", "86400"},
             new String[]{"2 minutes", "1 minute", "5 minutes", "15 minutes", "Once a day"});
