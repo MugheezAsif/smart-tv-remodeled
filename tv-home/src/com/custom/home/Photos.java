@@ -53,11 +53,6 @@ final class Photos {
 
     boolean isEmpty() { return all.isEmpty(); }
 
-    Photo find(String id) {
-        for (Photo p : all) if (p.id.equals(id)) return p;
-        return null;
-    }
-
     static String moodNow() {
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         if (h >= 5 && h < 9) return "dawn";
@@ -84,8 +79,26 @@ final class Photos {
     }
 
     /** Next photo for this time of day, never the same one twice in a row. */
+    /** A photo chosen in the gallery: shown on its own, without changing (null: none). */
+    String pinned;
+
+    /** Every photo that ships with the app, in order. */
+    List<Photo> all() { return all; }
+
+    Photo find(String id) {
+        if (id == null) return null;
+        if (id.startsWith("my:") && ctx != null) {
+            for (java.io.File f : PhoneServer.MyPhotos.list(ctx)) if (("my:" + f.getName()).equals(id)) return new Photo(id, "mine", "", f);
+            return null;
+        }
+        for (Photo p : all) if (p.id.equals(id)) return p;
+        return null;
+    }
+
     Photo next(String avoidId) {
         if (all.isEmpty()) return null;
+        Photo pin = find(pinned);
+        if (pin != null) return pin;
         String mood = set.equals("auto") ? moodNow() : set;
         if (set.equals("mine") && ctx != null && deck.isEmpty()) deckMood = null;   // pick up new photos
         if (!mood.equals(deckMood) || deck.isEmpty()) {

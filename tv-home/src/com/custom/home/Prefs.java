@@ -26,7 +26,7 @@ final class Prefs {
 
     static final class Option {
         final String key, label;
-        final String[] values, labels;
+        String[] values, labels;   // fixed, except the video list, which comes from videos.json
         final boolean perProfile;
         /** The default when it isn't the first choice (for choices shown in their natural order). */
         String fallback;
@@ -53,7 +53,7 @@ final class Prefs {
     }
 
     static final String ACTION_WIDGETS = "Choose widgets", ACTION_PROFILES = "Profiles and kids mode",
-            ACTION_PHONE = "Send photos from a phone";
+            ACTION_PHONE = "Send photos from a phone", ACTION_GALLERY = "Wallpaper gallery";
 
     static final Option WP_SET = new Option("wp_set", "Photos", true,
             new String[]{"auto", "dawn", "day", "dusk", "night", "abstract", "mine", "all"},
@@ -116,19 +116,45 @@ final class Prefs {
             new String[]{"weather,sky", "weather", "sky", "none"}, new String[]{"Weather and sky", "Weather", "Sky tonight", "None"});
     static final Option ART_SAVER = new Option("art_saver", "Screensaver", false,
             new String[]{"on", "off"}, new String[]{"Art mode", "TV's own"});
+    static final Option ART_NIGHT = new Option("art_night", "Late at night", true,
+            new String[]{"normal", "warm"}, new String[]{"Normal", "Warm and dim"});
 
     static final Section[] SECTIONS = {
-            new Section("Wallpaper", new Option[]{WP_SET, WP_VIDEO, WP_VIDEO_Q, WP_EVERY, WP_MOTION}, ACTION_PHONE),
+            new Section("Wallpaper", new Option[]{WP_SET, WP_VIDEO_Q, WP_EVERY, WP_MOTION}, ACTION_GALLERY, ACTION_PHONE),
             new Section("Clock", new Option[]{CLOCK, CLOCK_SIZE, CLOCK_COLOUR, CLOCK_24, DATE, GREETING}),
             new Section("Dock", new Option[]{DOCK_SIZE, DOCK_NAMES, FOCUS_TEXT, FAV_LABEL}),
             new Section("Widgets", new Option[]{WIDGETS_ON, WIDGET_SIZE}, ACTION_WIDGETS),
             new Section("Look and sound", new Option[]{GLASS, GLOW, TEXT, SOUNDS, MOTION}),
             new Section("Night", new Option[]{EYE, EYE_WARMTH}),
-            new Section("Art mode", new Option[]{ART_SET, ART_EVERY, ART_WIDGETS, ART_SAVER}),
+            new Section("Art mode", new Option[]{ART_SET, ART_EVERY, ART_WIDGETS, ART_NIGHT, ART_SAVER}),
             new Section("People", new Option[0], ACTION_PROFILES),
     };
 
     static SharedPreferences sp(Context c) { return Store.prefs(c); }
+
+    /** The video wallpaper choices come from assets/videos.json; Home calls this first thing. */
+    static synchronized void loadVideoChoices(Context c) {
+        java.util.List<VideoWall.Clip> clips = VideoWall.clips(c);
+        if (clips.isEmpty() || WP_VIDEO.values.length == clips.size() + 1) return;
+        String[] v = new String[clips.size() + 1], l = new String[clips.size() + 1];
+        v[0] = "off";
+        l[0] = "Off (photos)";
+        for (int i = 0; i < clips.size(); i++) { v[i + 1] = clips.get(i).id; l[i + 1] = clips.get(i).title; }
+        WP_VIDEO.values = v;
+        WP_VIDEO.labels = l;
+    }
+
+    /** One photo chosen in the gallery, shown instead of a changing set (null: none). */
+    static String pinnedPhoto(Context c) {
+        return sp(c).getString(scoped(c, "wp_photo"), null);
+    }
+
+    static void pinPhoto(Context c, String id) {
+        if (java.util.Objects.equals(id, pinnedPhoto(c))) return;
+        if (id == null) sp(c).edit().remove(scoped(c, "wp_photo")).apply();
+        else sp(c).edit().putString(scoped(c, "wp_photo"), id).apply();
+        Store.changed("pref:wp_photo");
+    }
 
     /** The stored name of a setting: the first profile keeps the plain name, so nothing is lost. */
     static String scoped(Context c, String key) {

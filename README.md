@@ -50,12 +50,13 @@ Personal details (profile photo and viewing history) are blurred in the Google T
 </table>
 
 ## What it does
-- **Home:** 4K wallpapers that follow the time of day (63 photos and Abstract 3D renders, all 3840 × 2160) or a looping video wallpaper, glass widgets on the right, an app dock, and a pill bar at the top with Home, Apps, Inputs, Art and Settings plus Wi‑Fi, headphones and the profile picture.
+- **Home:** 4K wallpapers that follow the time of day (63 photos and Abstract 3D renders, all 3840 × 2160) or one of 56 live wallpapers, glass widgets on the right, an app dock, and a pill bar at the top with Home, Apps, Inputs, Art and Settings plus Wi‑Fi, headphones and the profile picture.
 - **Glass styles:** Frosted, Liquid glass (lens-style refraction, colour fringe and lit edges), Clear, or Solid for the fastest drawing.
 - **Widgets:** 12 widgets, up to 3 on Home: Weather, Now playing, Clock, Family note, Photo frame, Countdown, Sun and moon, Air quality, World clocks, TV status, Quote of the day and Screen time. Weather and air quality come from Open-Meteo. Widgets come in three sizes: Small, Medium and Large.
 - **Now playing:** the album cover and its colours, progress, and remote control: Left/Right pick previous, play/pause or next, and Down selects the seek bar for 10-second jumps. It works with Spotify and other media apps.
 - **Phone link:** scan a QR code to send notes and photos, or to set the weather city, a countdown date and world clocks. It only works on your home Wi-Fi.
 - **Customise:** a settings panel on the left, Home shrunk into a live preview, and a strip of choices underneath, with photos for wallpapers and samples for clock styles.
+- **Wallpaper gallery:** every live wallpaper and photo in rows (mountains, ocean, deserts, forests, sky, city, abstract, then the photo sets and your own photos). The one in focus fills the screen behind the rows, and OK makes it the wallpaper.
 - **Quick panel:** the remote's settings button opens it, with volume, eye comfort, sleep timer, Who's watching, inputs and settings. The Back or Home button closes it.
 - **Eye comfort:** a dim, warm layer over every app, always on or after sunset.
 - **People:** separate profiles, plus kids profiles with chosen apps, a daily time limit and a parent PIN.
@@ -85,3 +86,5 @@ bash install-on-tv.sh 192.168.0.50 --undo
 The "Tap" interface sound is "Soft App Button Tap Sound #5" by Vadim_Makes_Sound on Pixabay (https://pixabay.com/sound-effects/film-special-effects-soft-app-button-tap-sound-5-547873/), used under the Pixabay Content License, trimmed to its first 83 ms.
 
 Wallpaper photos come from Unsplash through Lorem Picsum; each photo's author and source are listed in `tv-home/assets/wallpapers/wallpapers.json`. The Abstract 3D wallpapers were rendered for this project. Video wallpapers come from Pexels under the Pexels License and are listed in `tv-home/assets/videos.json`. Home downloads all of them in the background, so each plays as soon as it is chosen. They play in 4K (or HD, to save storage) through tunneled playback: the decoder hands frames straight to the TV's video hardware, which keeps Home smooth while a 4K clip runs.
+
+Pexels serves its 4K 60 fps clips as H.264, which this TV's decoder only plays at about 40 fps. Re-encoded as HEVC, the same clips play at a full 60 fps. On a Mac, `bash tv-home/load-videos.sh <tv-ip:5555>` downloads every clip, converts it with `avconvert` and pushes it to the TV, and Home then skips its own download.

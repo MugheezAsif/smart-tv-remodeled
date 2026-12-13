@@ -25,10 +25,10 @@ import java.util.List;
  */
 final class VideoWall {
     static final class Clip {
-        final String id, title, url, url4k, page;
+        final String id, title, url, url4k, page, tag;
         final int fps;
-        Clip(String id, String title, String url, String url4k, String page, int fps) {
-            this.id = id; this.title = title; this.url = url; this.url4k = url4k; this.page = page; this.fps = fps;
+        Clip(String id, String title, String url, String url4k, String page, int fps, String tag) {
+            this.id = id; this.title = title; this.url = url; this.url4k = url4k; this.page = page; this.fps = fps; this.tag = tag;
         }
     }
 
@@ -52,7 +52,7 @@ final class VideoWall {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
                 clips.add(new Clip(o.getString("id"), o.getString("title"), o.getString("url"), o.optString("url4k", o.getString("url")),
-                        o.optString("page"), o.optInt("fps", 30)));
+                        o.optString("page"), o.optInt("fps", 30), o.optString("tag", "forest")));
             }
         } catch (Exception ignored) { }
         return clips;
@@ -103,6 +103,8 @@ final class VideoWall {
                 }
             }
             if (total > 0 && got != total) { tmp.delete(); return false; }
+            // A copy pushed from a computer (load-videos.sh) while this downloaded wins: it is HEVC.
+            if (out.length() > 0) { tmp.delete(); return true; }
             return tmp.renameTo(out);
         } catch (Exception e) {
             tmp.delete();

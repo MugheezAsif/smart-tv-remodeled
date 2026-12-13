@@ -116,7 +116,7 @@ public class ArtView extends FrameLayout {
         running = true;
         Ui.reduceMotion = Prefs.is(getContext(), Prefs.MOTION, "reduced");
         photo.configure(Prefs.get(getContext(), Prefs.ART_SET),
-                Long.parseLong(Prefs.get(getContext(), Prefs.ART_EVERY)) * 1000L, true);
+                Long.parseLong(Prefs.get(getContext(), Prefs.ART_EVERY)) * 1000L, true, null);
         photo.start();
         removeCallbacks(minute);
         post(minute);
@@ -146,6 +146,7 @@ public class ArtView extends FrameLayout {
 
     boolean isNight() {
         if (forceNight) return true;
+        if (!Prefs.is(getContext(), Prefs.ART_NIGHT, "warm")) return false;   // full brightness all night
         Calendar now = Calendar.getInstance();
         int m = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
         Store.City city = Store.city(getContext());

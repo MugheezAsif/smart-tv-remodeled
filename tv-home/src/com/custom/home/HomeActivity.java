@@ -59,6 +59,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private PhonePage phonePage;
     private WidgetsPage widgetsPage;
     private CustomisePage customisePage;
+    private GalleryPage galleryPage;
     private ProfilesPage profilesPage;
     private WhoView who;
     private PinPad pinPad;
@@ -101,6 +102,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Ui.init(this);
+        Prefs.loadVideoChoices(this);   // before anything reads the video wallpaper setting
         Prefs.applyGlobals(this);
         Sounds.configure(this);
         Sounds.stockClicks(this);
@@ -255,7 +257,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         root.addView(customisePage, new FrameLayout.LayoutParams(-1, -1));
         profilesPage = new ProfilesPage(this, this, this);
         root.addView(profilesPage, new FrameLayout.LayoutParams(-1, -1));
-        pages = new Page[]{appsPage, inputsPage, widgetsPage, phonePage, customisePage, profilesPage};
+        galleryPage = new GalleryPage(this, this, this::say);
+        root.addView(galleryPage, new FrameLayout.LayoutParams(-1, -1));
+        pages = new Page[]{appsPage, inputsPage, widgetsPage, phonePage, customisePage, profilesPage, galleryPage};
 
         menu = new TopBar(this, this);
         root.addView(menu, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
@@ -584,6 +588,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         menu.setCurrent(item);
         menu.setShown(p != customisePage);
         p.show();
+        // The gallery fills the screen with its own pictures: rest the video wallpaper meanwhile.
+        if (p == galleryPage) wallpaper.stop();
         ui.removeCallbacks(hideHome);
         if (p == customisePage) {
             home.setVisibility(View.VISIBLE);
@@ -628,6 +634,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     @Override
     public void onPageClosed(Page p) {
         if (p == customisePage) preview(false);
+        if (p == galleryPage && resumed) wallpaper.start();
         if (anyPageOpen()) return;
         menu.setShown(true);
         menu.setCurrent(TopBar.HOME);
@@ -1219,7 +1226,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private void applyWallpaperPrefs() {
         long every = 120_000;
         try { every = Long.parseLong(Prefs.get(this, Prefs.WP_EVERY)) * 1000L; } catch (Exception ignored) { }
-        wallpaper.configure(Prefs.get(this, Prefs.WP_SET), every, Prefs.is(this, Prefs.WP_MOTION, "zoom"));
+        wallpaper.configure(Prefs.get(this, Prefs.WP_SET), every, Prefs.is(this, Prefs.WP_MOTION, "zoom"), Prefs.pinnedPhoto(this));
         wallpaper.status = this::say;
         wallpaper.setVideo(Prefs.get(this, Prefs.WP_VIDEO));
     }
@@ -1355,7 +1362,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
     private void onPref(String key) {
         switch (key) {
-            case "wp_set": case "wp_every": case "wp_motion": case "wp_video": case "wp_video_q":
+            case "wp_set": case "wp_every": case "wp_motion": case "wp_video": case "wp_video_q": case "wp_photo":
                 if (key.equals("wp_video_q")) VideoWall.prefetchAll(this);
                 applyWallpaperPrefs();
                 break;
@@ -1422,6 +1429,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             case Prefs.ACTION_WIDGETS: openPage(widgetsPage, TopBar.WIDGETS); break;
             case Prefs.ACTION_PROFILES: openPage(profilesPage, TopBar.SETTINGS); break;
             case Prefs.ACTION_PHONE: openPage(phonePage, TopBar.PHONE); break;
+            case Prefs.ACTION_GALLERY: openPage(galleryPage, TopBar.SETTINGS); break;
             case CustomisePage.ACTION_TV_SETTINGS: openSettings(); break;
         }
     }
@@ -1501,6 +1509,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
                 openArt("art_night".equals(what));
             } else if ("customise".equals(what)) {
                 onMenuSelect(TopBar.SETTINGS);
+            } else if ("gallery".equals(what)) {
+                customiseAction(Prefs.ACTION_GALLERY);
             }
         }, 120);
         return true;

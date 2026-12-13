@@ -185,9 +185,10 @@ public class WallpaperView extends FrameLayout {
     }
 
     /** Apply the wallpaper settings; a different set of photos changes the picture now. */
-    void configure(String set, long everyMs, boolean zoom) {
-        boolean changed = !set.equals(photos.set);
+    void configure(String set, long everyMs, boolean zoom, String pinned) {
+        boolean changed = !set.equals(photos.set) || !java.util.Objects.equals(pinned, photos.pinned);
         photos.setSet(getContext(), set);
+        photos.pinned = pinned;
         intervalMs = everyMs;
         motion = zoom && !Ui.reduceMotion;
         if (video != null) return;   // the video stays until it is switched off
@@ -197,7 +198,7 @@ public class WallpaperView extends FrameLayout {
 
     /** Photos from the phone changed: show the newest one now when that set is in use. */
     void photosChanged() {
-        if (photos.set.equals("mine")) { photos.setSet(getContext(), "auto"); configure("mine", intervalMs, motion); }
+        if (photos.set.equals("mine")) { photos.setSet(getContext(), "auto"); configure("mine", intervalMs, motion, photos.pinned); }
     }
 
     void showNext(boolean immediate) {
@@ -282,7 +283,7 @@ public class WallpaperView extends FrameLayout {
 
     private void schedule() {
         ui.removeCallbacks(advance);
-        if (running && video == null) ui.postDelayed(advance, intervalMs);
+        if (running && video == null && photos.pinned == null) ui.postDelayed(advance, intervalMs);
     }
 
     /**

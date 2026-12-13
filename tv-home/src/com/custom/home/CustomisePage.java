@@ -302,7 +302,9 @@ final class CustomisePage extends Page {
             if (has) {
                 setStripOption(null);
                 stripTitle.setText(title(active.section) + "  ›  " + action);
-                stripNote.setText("");
+                stripNote.setText(Prefs.ACTION_GALLERY.equals(action)
+                        ? VideoWall.clips(getContext()).size() + " live wallpapers in 4K, most at 60 fps, and every photo, in one place."
+                        : "");
                 stripHint.setText("OK to open");
             }
         });
@@ -654,6 +656,10 @@ final class CustomisePage extends Page {
 
     private void apply(Chip ch, boolean ok) {
         Context c = getContext();
+        if (ch.row.option == Prefs.WP_SET) {   // a set of photos replaces one chosen photo or a video
+            Prefs.pinPhoto(c, null);
+            Prefs.set(c, Prefs.WP_VIDEO, "off");
+        }
         if (!ch.chosen()) Prefs.set(c, ch.row.option, ch.value());   // Home applies it, so the preview changes
         if (ok) Sounds.pop();
         ch.row.paintAll();
@@ -665,7 +671,7 @@ final class CustomisePage extends Page {
     /** One line on what a group holds, under its summary cards. */
     private static String groupNote(Prefs.Section s) {
         switch (s.title) {
-            case "Wallpaper": return "4K photos, Abstract 3D, and video wallpapers that loop silently.";
+            case "Wallpaper": return "Open the gallery for live wallpapers and photos, or let a set of photos change by itself.";
             case "Clock": return "Style, size and colour of the clock, and the line under it.";
             case "Dock": return "Your favourite apps along the bottom of Home.";
             case "Widgets": return "The cards on the right of Home, in three sizes.";
@@ -686,6 +692,7 @@ final class CustomisePage extends Page {
                     + (t > 0 && r < t ? "  Getting them ready: " + r + " of " + t + "." : "  All are on the TV, ready to play.");
         }
         if (o == Prefs.WP_VIDEO_Q) return "4K plays the full 3840 × 2160 clip. HD uses a quarter of the storage and the TV scales it up.";
+        if (o == Prefs.ART_NIGHT) return "Normal keeps photos at full brightness. Warm and dim tints them amber and lowers them to about half from late evening until 6:00.";
         if (o == Prefs.WP_EVERY) return "How often a new photo fades in.";
         if (o == Prefs.WP_MOTION) return "Each new photo settles in with a slow zoom, or appears still.";
         if (o == Prefs.CLOCK) return "The clock at the top left of Home.";
