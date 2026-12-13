@@ -24,7 +24,7 @@ public class AppsPage extends Page {
 
     static final int COLS = 8;
 
-    private final ScrollView scroll;
+    private final Glide.Vertical scroll;
     private final LinearLayout body;
     private final EditText search;
     private final LinearLayout searchBox;
@@ -95,11 +95,10 @@ public class AppsPage extends Page {
             return false;
         });
 
-        scroll = new ScrollView(c);
+        scroll = new Glide.Vertical(c);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToPadding(true);
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
-        scroll.setSmoothScrollingEnabled(true);
         body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setClipChildren(false);

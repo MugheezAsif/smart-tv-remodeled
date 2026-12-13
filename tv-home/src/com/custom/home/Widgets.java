@@ -418,6 +418,8 @@ final class Widgets {
             addView(backdrop, 1, new FrameLayout.LayoutParams(-1, -1));
 
             LinearLayout outer = column(c);
+            outer.setClipChildren(false);   // the bar reaches past the column to line up with the card
+            outer.setClipToPadding(false);
             LinearLayout r = row(c);
             art = new Draw(c, (cv, w, ht, p) -> {
                 float rad = Widget.wd(10);
@@ -518,8 +520,9 @@ final class Widgets {
                 if (np.duration <= 0 || !np.hasMedia()) return;
                 boolean lit = (hasFocus() || isFocused()) && sel == 3;
                 long pos = Math.max(0, Math.min(np.duration, np.positionNow()));
-                float barH = Widget.wd(lit ? 6 : 4), barY = Widget.wd(8) - barH / 2f;
-                float pad = Widget.wd(6);
+                // Room all round for the knob's halo, so it is never cut at the edges.
+                float barH = Widget.wd(lit ? 6 : 4), barY = Widget.wd(12) - barH / 2f;
+                float pad = Widget.wd(11);
                 float bw = w - pad * 2;
                 p.setColor(lit ? 0x4DFFFFFF : 0x33FFFFFF);
                 cv.drawRoundRect(pad, barY, pad + bw, barY + barH, barH / 2f, barH / 2f, p);
@@ -549,8 +552,9 @@ final class Widgets {
                 }
                 p.setTextAlign(android.graphics.Paint.Align.LEFT);
             });
-            outer.addView(progress, lpMargin(-1, Widget.wd(30), -Widget.wd(6), Widget.wd(8)));
-            ((LinearLayout.LayoutParams) progress.getLayoutParams()).rightMargin = -Widget.wd(6);
+            LinearLayout.LayoutParams plp = lpMargin(-1, Widget.wd(34), -Widget.wd(11), Widget.wd(4));
+            plp.rightMargin = -Widget.wd(11);
+            outer.addView(progress, plp);
             content.addView(outer, new FrameLayout.LayoutParams(-1, -1));
         }
 

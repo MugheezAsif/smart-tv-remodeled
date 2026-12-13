@@ -54,6 +54,8 @@ abstract class Widget extends FrameLayout {
         addView(new GlassView(c, Ui.dp(15.4f), GlassView.DARK), new LayoutParams(-1, -1));
         content = new FrameLayout(c);
         content.setPadding(Ui.dp(13.4f), Ui.dp(11.5f), Ui.dp(13.4f), Ui.dp(11.5f));
+        content.setClipChildren(false);
+        content.setClipToPadding(false);
         addView(content, new LayoutParams(-1, -1));
         broken = text(c, 12, 500, Ui.INK_MUTE);
         broken.setText(Widgets.title(kind) + " isn't available right now");

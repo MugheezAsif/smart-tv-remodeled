@@ -50,7 +50,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     private View backdrop;
     private LinearLayout clockBlock;
     private LinearLayout dock;
-    private HorizontalScrollView dockScroll;
+    private Glide.Horizontal dockScroll;
     private TextView focusHint;
     private TextView focusTitle, greeting;
     private TopBar menu;
@@ -394,14 +394,14 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (Ui.textShadow) fav.setShadowLayer(Ui.dp(6), 0, Ui.dp(1), 0x80000000);
         col.addView(fav);
 
-        dockScroll = new HorizontalScrollView(this);
+        dockScroll = new Glide.Horizontal(this);
+        dockScroll.followFocus = false;   // onTileFocus places it, so the glow knows where the tile lands
         dockScroll.setHorizontalScrollBarEnabled(false);
         dockScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         dockScroll.setClipChildren(false);
         // Tiles scrolling left disappear at the menu edge instead of sliding under it.
         dockScroll.setPadding(Ui.dp(Ui.CONTENT_X - 12), 0, 0, 0);   // tile edges line up with the clock
         dockScroll.setClipToPadding(true);
-        dockScroll.setSmoothScrollingEnabled(true);
         dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.HORIZONTAL);
         dock.setClipChildren(false);
@@ -493,17 +493,19 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             focusTitle.animate().alpha(1f).translationX(0).setDuration(260).setInterpolator(Page.EASE).start();
         }
         // Keep the selected tile well inside the screen.
+        // Worked out against where the dock is heading, not where it is mid-glide, so quick
+        // presses keep adding up smoothly.
         int[] loc = new int[2];
         t.getLocationInWindow(loc);
+        int from = dockScroll.glide.target();
+        int x = loc[0] - (from - dockScroll.getScrollX());
         int w = root.getWidth();
         int margin = Ui.dp(Ui.CONTENT_X + 20);
         int dx = 0;
-        if (loc[0] < margin) dx = loc[0] - margin;
-        else if (loc[0] + t.getWidth() > w - Ui.dp(80)) dx = loc[0] + t.getWidth() - (w - Ui.dp(80));
-        if (dx != 0) dockScroll.smoothScrollBy(dx, 0);
-        int max = dock.getWidth() - dockScroll.getWidth();
-        int newScroll = Math.max(0, Math.min(max, dockScroll.getScrollX() + dx));
-        float cx = loc[0] - (newScroll - dockScroll.getScrollX()) + t.getWidth() / 2f;
+        if (x < margin) dx = x - margin;
+        else if (x + t.getWidth() > w - Ui.dp(80)) dx = x + t.getWidth() - (w - Ui.dp(80));
+        int to = dx != 0 ? dockScroll.glide.to(from + dx) : from;
+        float cx = x - (to - from) + t.getWidth() / 2f;
         glow.moveTo(cx, t.app != null ? t.app.color : 0xFF8899BB);
     }
 
@@ -801,7 +803,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         }
         if (target == null) {
             target = dock.getChildAt(0);
-            dockScroll.smoothScrollTo(0, 0);
+            dockScroll.glide.to(0);
         }
         target.requestFocus();
     }

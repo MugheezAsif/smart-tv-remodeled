@@ -299,7 +299,7 @@ final class QuickPanel extends FrameLayout {
         edge.setBackground(eg);
         drawer.addView(edge, new LayoutParams(-1, -1));
 
-        ScrollView scroll = new ScrollView(c);
+        ScrollView scroll = new Glide.Vertical(c);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setVerticalFadingEdgeEnabled(true);
