@@ -50,7 +50,7 @@ Personal details (profile photo and viewing history) are blurred in the Google T
 </table>
 
 ## What it does
-- **Home:** 4K wallpapers that follow the time of day (63 photos and Abstract 3D renders, all 3840 × 2160) or one of 56 live wallpapers, glass widgets on the right, an app dock, and a pill bar at the top with Home, Apps, Inputs, Art and Settings plus Wi‑Fi, headphones and the profile picture.
+- **Home:** 4K wallpapers that follow the time of day (63 photos and Abstract 3D renders, all 3840 × 2160) or one of 48 live wallpapers, all 4K at 60 fps, glass widgets on the right, an app dock, and a pill bar at the top with Home, Apps, Inputs, Art and Settings plus Wi‑Fi, headphones and the profile picture.
 - **Glass styles:** Frosted, Liquid glass (lens-style refraction, colour fringe and lit edges), Clear, or Solid for the fastest drawing.
 - **Widgets:** 12 widgets, up to 3 on Home: Weather, Now playing, Clock, Family note, Photo frame, Countdown, Sun and moon, Air quality, World clocks, TV status, Quote of the day and Screen time. Weather and air quality come from Open-Meteo. Widgets come in three sizes: Small, Medium and Large.
 - **Now playing:** the album cover and its colours, progress, and remote control: Left/Right pick previous, play/pause or next, and Down selects the seek bar for 10-second jumps. It works with Spotify and other media apps.

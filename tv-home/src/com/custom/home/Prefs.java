@@ -60,9 +60,7 @@ final class Prefs {
             new String[]{"Follow time of day", "Dawn", "Day", "Dusk", "Night", "Abstract 3D", "Your photos", "All photos"});
     /** Video wallpapers (ids from assets/videos.json): downloaded once, then played in 4K. */
     static final Option WP_VIDEO = new Option("wp_video", "Video", true,
-            new String[]{"off", "aurora", "stars", "alps", "lake", "forest", "peaks", "wheat", "dusk", "storm", "waves", "turtle", "ribbon"},
-            new String[]{"Off (photos)", "Aurora", "Starry sky", "Alps at night", "Sunrise lake", "Forest sunrise", "Mountain sunset",
-                    "Golden field", "Beach at dusk", "Storm clouds", "Ocean from above", "Sea turtle", "Abstract ribbon"});
+            new String[]{"off"}, new String[]{"Off (photos)"});   // the clips are added from videos.json
     static final Option WP_VIDEO_Q = new Option("wp_video_q", "Video quality", true,
             new String[]{"4k", "smooth"}, new String[]{"4K", "HD"});
     static final Option WP_EVERY = new Option("wp_every", "Change every", true,
