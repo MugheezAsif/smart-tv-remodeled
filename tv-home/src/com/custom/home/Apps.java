@@ -120,8 +120,65 @@ final class Apps {
         }
         synchronized (cache) { cache.keySet().retainAll(map.keySet()); }
         List<App> out = new ArrayList<>(map.values());
+        App w = wallpapers();
+        if (w != null) out.add(w);
         Collections.sort(out, (a, b) -> a.label.compareToIgnoreCase(b.label));
         return out;
+    }
+
+    /** The wallpaper gallery, listed as an app of its own (it opens inside Home). */
+    static final String WALLPAPERS = "com.custom.home.wallpapers";
+    private App wallpapers;
+
+    private App wallpapers() {
+        if (wallpapers != null) return wallpapers;
+        try (java.io.InputStream in = ctx.getAssets().open("thumbs/v-aurora.jpg")) {
+            Bitmap photo = android.graphics.BitmapFactory.decodeStream(in);
+            if (photo == null) return null;
+            int s = TileView.ART_PX;
+            Bitmap art = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(art);
+            android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+            // The picture fills the square (centre crop), slightly darkened so the sign stands out.
+            int pw = photo.getWidth(), ph = photo.getHeight();
+            c.drawBitmap(photo, new android.graphics.Rect((pw - ph) / 2, 0, (pw + ph) / 2, ph), new android.graphics.Rect(0, 0, s, s), p);
+            c.drawColor(0x40000000);
+            photo.recycle();
+            // A white picture sign: a frame with mountains and a sun.
+            float u = s / 256f;
+            android.graphics.RectF frame = new android.graphics.RectF(70 * u, 82 * u, 186 * u, 174 * u);
+            p.setColor(0xFFFFFFFF);
+            p.setShadowLayer(8 * u, 0, 2 * u, 0x66000000);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(9 * u);
+            p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            c.drawRoundRect(frame, 16 * u, 16 * u, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            c.save();
+            c.clipRect(frame.left + 5 * u, frame.top + 5 * u, frame.right - 5 * u, frame.bottom - 5 * u);
+            android.graphics.Path m = new android.graphics.Path();
+            m.moveTo(frame.left, 166 * u);
+            m.lineTo(108 * u, 122 * u);
+            m.lineTo(134 * u, 148 * u);
+            m.lineTo(152 * u, 132 * u);
+            m.lineTo(frame.right, 166 * u);
+            m.lineTo(frame.right, frame.bottom);
+            m.lineTo(frame.left, frame.bottom);
+            m.close();
+            c.drawPath(m, p);
+            c.restore();
+            c.drawCircle(154 * u, 110 * u, 10 * u, p);
+            App a = new App();
+            a.pkg = WALLPAPERS;
+            a.label = "Wallpapers";
+            a.component = "gallery";
+            a.art = art;
+            a.color = 0xFF3FA796;   // the aurora's green, for the focus glow
+            wallpapers = a;
+            return a;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void add(Map<String, App> map, PackageManager pm, ResolveInfo ri, boolean tv) {

@@ -753,8 +753,21 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
     // ---------------------------------------------------------------- actions
 
+    /** The gallery was opened from Apps: Back returns there instead of to Home. */
+    private boolean galleryFromApps;
+
     @Override
     public void launch(final Apps.App a, View from) {
+        if (Apps.WALLPAPERS.equals(a.pkg)) {   // built in: opens the gallery inside Home
+            Sounds.pop();
+            Runnable open = () -> {
+                galleryFromApps = appsPage.open;
+                openPage(galleryPage, TopBar.APPS);
+            };
+            if (from instanceof TileView) ((TileView) from).launchPulse(open);
+            else open.run();
+            return;
+        }
         Runnable go = () -> {
             try {
                 startActivity(a.launch);
@@ -786,7 +799,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             toggleFavourite(a);
             if (!inDock) from.requestFocus();
         }));
-        if (!a.isInput) {
+        if (!a.isInput && !Apps.WALLPAPERS.equals(a.pkg)) {
             items.add(new OptionsMenu.Item("App info", () -> {
                 try {
                     startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -939,6 +952,11 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (menu.isOpen()) { onMenuExit(); return; }
         if (appsPage.open) {
             if (!appsPage.back()) appsPage.hide();
+            return;
+        }
+        if (galleryPage.open && galleryFromApps) {
+            galleryFromApps = false;
+            openPage(appsPage, TopBar.APPS);
             return;
         }
         Page p = openPage();
@@ -1447,7 +1465,7 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             case Prefs.ACTION_WIDGETS: openPage(widgetsPage, TopBar.WIDGETS); break;
             case Prefs.ACTION_PROFILES: openPage(profilesPage, TopBar.SETTINGS); break;
             case Prefs.ACTION_PHONE: openPage(phonePage, TopBar.PHONE); break;
-            case Prefs.ACTION_GALLERY: openPage(galleryPage, TopBar.SETTINGS); break;
+            case Prefs.ACTION_GALLERY: galleryFromApps = false; openPage(galleryPage, TopBar.SETTINGS); break;
             case CustomisePage.ACTION_TV_SETTINGS: openSettings(); break;
         }
     }
