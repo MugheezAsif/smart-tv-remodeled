@@ -158,12 +158,8 @@ public class TopBar extends FrameLayout {
         FrameLayout pillBox = new FrameLayout(c);
         pillBox.setClipChildren(false);
         pillBox.setClipToPadding(false);
-        // White at 12 % with a faint edge, like the mockup's glass pill (no blur needed this small).
-        GradientDrawable box = new GradientDrawable();
-        box.setCornerRadius(Ui.dp(99));
-        box.setColor(0x26FFFFFF);
-        box.setStroke(Math.max(1, Ui.dp(0.6f)), 0x40FFFFFF);
-        pillBox.setBackground(box);
+        // In the glass style chosen under Look and sound, like every other surface.
+        pillBox.setBackground(new Surface(Ui.dp(99), true));
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);

@@ -280,6 +280,9 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
 
         wallpaper.setListener(this::onWallpaper);
         setContentView(root);
+        // Speed: the wallpaper view paints its own solid base under everything, so the window's
+        // black background would be one more full-screen fill on every frame, never seen.
+        getWindow().setBackgroundDrawable(null);
         root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
             if (was != null && now != null) Sounds.tick();
             // Android plays its own click on the view that gets focus (and on OK). With our
@@ -589,7 +592,11 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         menu.setShown(p != customisePage);
         p.show();
         // The gallery fills the screen with its own pictures: rest the video wallpaper meanwhile.
-        if (p == galleryPage) wallpaper.stop();
+        if (p == galleryPage) {
+            wallpaper.stop();
+            // Speed: once the gallery's own picture covers the screen, stop drawing the wallpaper.
+            ui.postDelayed(() -> { if (galleryPage.open) wallpaper.setVisibility(View.INVISIBLE); }, 320);
+        }
         ui.removeCallbacks(hideHome);
         if (p == customisePage) {
             home.setVisibility(View.VISIBLE);
@@ -612,8 +619,13 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             stage.setClipToOutline(true);
             stage.animate().scaleX(s).scaleY(s)
                     .translationX(Ui.dp(CustomisePage.PREVIEW_X)).translationY(Ui.dp(CustomisePage.PREVIEW_Y))
-                    .setDuration(Ui.reduceMotion ? 0 : 420).setInterpolator(Page.EASE).withLayer().withEndAction(null).start();
+                    .setDuration(Ui.reduceMotion ? 0 : 420).setInterpolator(Page.EASE).withLayer().withEndAction(() ->
+                            // Speed: keep the shrunken Home as a cached picture while Customise is
+                            // open; it is redrawn only when something in Home changes, not on
+                            // every move in the settings list.
+                            stage.post(() -> { if (stage.getScaleX() < 1f) stage.setLayerType(View.LAYER_TYPE_HARDWARE, null); })).start();
         } else {
+            stage.setLayerType(View.LAYER_TYPE_NONE, null);
             stage.animate().scaleX(1f).scaleY(1f).translationX(0).translationY(0)
                     .setDuration(Ui.reduceMotion ? 0 : 360).setInterpolator(Page.EASE).withLayer().withEndAction(() -> {
                         if (stage.getScaleX() < 1f) return;
@@ -634,7 +646,10 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
     @Override
     public void onPageClosed(Page p) {
         if (p == customisePage) preview(false);
-        if (p == galleryPage && resumed) wallpaper.start();
+        if (p == galleryPage) {
+            wallpaper.setVisibility(View.VISIBLE);
+            if (resumed) wallpaper.start();
+        }
         if (anyPageOpen()) return;
         menu.setShown(true);
         menu.setCurrent(TopBar.HOME);
@@ -1388,6 +1403,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
             case "glass":
                 Prefs.applyGlobals(this);
                 GlassView.refreshAll();
+                Surface.refreshAll();
+                Surface.invalidateTree(getWindow().getDecorView());   // views that paint the style themselves
                 break;
             case "glow":
                 Prefs.applyGlobals(this);

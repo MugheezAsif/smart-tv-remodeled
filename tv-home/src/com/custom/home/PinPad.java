@@ -24,6 +24,7 @@ final class PinPad extends FrameLayout {
     private final GradientDrawable[] boxBg = new GradientDrawable[4];
     private final TextView title, hint;
     private final LinearLayout card, row;
+    private final FrameLayout panel;   // the glass behind the card
     private final StringBuilder typed = new StringBuilder();
     private int picking = -1;   // digit being chosen with the arrows, -1 = none
     private Done done;
@@ -39,11 +40,10 @@ final class PinPad extends FrameLayout {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(Ui.dp(32), Ui.dp(26), Ui.dp(32), Ui.dp(24));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(Ui.dp(24));
-        bg.setColor(0xF2161A22);
-        bg.setStroke(Math.max(1, Ui.dp(0.5f)), 0x26FFFFFF);
-        card.setBackground(bg);
+        // A glass panel in the chosen style, like the quick panel and menus.
+        panel = new FrameLayout(c);
+        panel.addView(new GlassView(c, Ui.dp(24), GlassView.DEEP), new LayoutParams(-1, -1));
+        panel.addView(card, new LayoutParams(-2, -2));
         title = new TextView(c);
         Ui.text(title, 18, 600, Ui.INK);
         title.setGravity(Gravity.CENTER);
@@ -69,7 +69,7 @@ final class PinPad extends FrameLayout {
         hint.setGravity(Gravity.CENTER);
         hint.setText("Number keys, or ▲ ▼ to pick a digit and ▶ for the next");
         card.addView(hint);
-        addView(card, new LayoutParams(-2, -2, Gravity.CENTER));
+        addView(panel, new LayoutParams(-2, -2, Gravity.CENTER));
     }
 
     private View before;
@@ -87,9 +87,9 @@ final class PinPad extends FrameLayout {
         setVisibility(VISIBLE);
         setAlpha(0f);
         animate().alpha(1f).setDuration(180).start();
-        card.setScaleX(0.95f);
-        card.setScaleY(0.95f);
-        card.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(Page.EASE).start();
+        panel.setScaleX(0.95f);
+        panel.setScaleY(0.95f);
+        panel.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(Page.EASE).start();
         requestFocus();
     }
 

@@ -596,9 +596,18 @@ final class QuickPanel extends FrameLayout {
             if (was != null && now != null) Sounds.tick();
         });
         scrim.setAlpha(0f);
-        scrim.animate().alpha(1f).setDuration(260).start();
         drawer.setTranslationX(Ui.dp(WIDTH_DP + 16));
-        drawer.animate().translationX(0).setDuration(360).setInterpolator(Page.EASE).start();
+        // Slide in once the window's first (heaviest) frame is on screen, so the slide itself
+        // never has to share a frame with setting the window up.
+        final boolean[] started = {false};
+        Runnable slide = () -> {
+            if (started[0]) return;
+            started[0] = true;
+            scrim.animate().alpha(1f).setDuration(260).start();
+            drawer.animate().translationX(0).setDuration(360).setInterpolator(Page.EASE).start();
+        };
+        getViewTreeObserver().registerFrameCommitCallback(() -> post(slide));
+        postDelayed(slide, 250);   // in case the first frame is never reported
         View first = media.isFocusable() ? media : (tiles.isEmpty() ? null : tiles.get(0));
         if (first != null) first.requestFocus();
         // Keep the sleep timer, clock and playing item current while the panel is open.

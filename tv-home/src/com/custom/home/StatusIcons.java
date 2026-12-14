@@ -42,11 +42,7 @@ final class StatusIcons extends LinearLayout {
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(Ui.dp(10), 0, Ui.dp(11), 0);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(Ui.dp(99));
-        bg.setColor(0x2E000000);
-        bg.setStroke(Math.max(1, Ui.dp(0.6f)), 0x2EFFFFFF);
-        setBackground(bg);
+        setBackground(new Surface(Ui.dp(99), true));   // matches the page pill and the chosen style
         netIcon = new Widget.Draw(c, (cv, w, h, q) -> drawNet(cv, w, h));
         addView(netIcon, new LayoutParams(Ui.dp(15), Ui.dp(15)));
         android.view.View sep = new android.view.View(c);

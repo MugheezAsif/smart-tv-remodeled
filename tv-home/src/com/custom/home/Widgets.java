@@ -274,8 +274,9 @@ final class Widgets {
 
         private void paintSky(Canvas cv, int w, int h) {
             if (w <= 0 || h <= 0) return;
-            // How much of the sky shows: liquid glass stays clearest, solid is fully coloured.
-            int alpha = Ui.glassMode == 3 ? 150 : Ui.glassMode == 2 || Ui.glassMode == 4 ? 255 : Ui.glassMode == 1 ? 165 : 185;
+            // The card follows the chosen style: on glass the sky is only a faint tint, so the
+            // card reads as glass like everything else; solid styles show a little more colour.
+            int alpha = Ui.isGlass() ? 46 : 110;
             int[] sk = skyColours();
             float r = Ui.dp(15.4f);
             skyRect.set(0, 0, w, h);
@@ -287,13 +288,8 @@ final class Widgets {
                 int glow = iconKind == Sky.MOON || !daytime ? 0x40B8C8FF : 0x66FFE7A8;
                 float cx = w - Widget.wd(30), cy = Widget.wd(26), rad = w * 0.55f;
                 skyPaint.setShader(new RadialGradient(cx, cy, rad, glow, 0x00FFFFFF, Shader.TileMode.CLAMP));
-                skyPaint.setAlpha(255);
-                cv.save();
-                Path clip = new Path();
-                clip.addRoundRect(skyRect, r, r, Path.Direction.CW);
-                cv.clipPath(clip);
-                cv.drawCircle(cx, cy, rad, skyPaint);
-                cv.restore();
+                skyPaint.setAlpha(Ui.isGlass() ? 140 : 255);
+                cv.drawRoundRect(skyRect, r, r, skyPaint);   // the card's shape, no clip pass
             }
             skyPaint.setShader(null);
         }
@@ -407,11 +403,11 @@ final class Widgets {
                 m.postTranslate((w - blur.getWidth() * k) / 2f, (ht - blur.getHeight() * k) / 2f);
                 s.setLocalMatrix(m);
                 p.setShader(s);
-                boolean liquid = Ui.glassMode == 3;   // let the glass lens show through
-                p.setAlpha(liquid ? 70 : 150);
+                boolean glass = Ui.isGlass();   // on glass styles the cover is only a tint over the glass
+                p.setAlpha(glass ? 60 : 110);
                 cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
                 p.setAlpha(255);
-                p.setShader(new LinearGradient(0, 0, w, 0, liquid ? 0x1405070C : 0x8C05070C, liquid ? 0x5905070C : 0xD905070C, Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0, 0, w, 0, glass ? 0x1405070C : 0x5905070C, glass ? 0x4005070C : 0x9905070C, Shader.TileMode.CLAMP));
                 cv.drawRoundRect(0, 0, w, ht, rad, rad, p);
                 p.setShader(null);
             });

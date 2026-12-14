@@ -61,6 +61,7 @@ final class GalleryPage extends Page {
     private String heroId;
 
     private final TextView name, meta, hint;
+    private final FrameLayout heroLayer;
     private final Glide.Vertical rowsScroll;
     private final LinearLayout rows;
     private Card focused;
@@ -70,25 +71,40 @@ final class GalleryPage extends Page {
         this.say = say;
         photos = new Photos(c);
 
-        FrameLayout heroLayer = new FrameLayout(c);
+        // Speed: this page draws its own dark backdrop and pictures, so the frosted glass every
+        // other page uses (a costly full-screen pass, hidden under the picture anyway) is off.
+        glassBg.setVisibility(GONE);
+        heroLayer = new FrameLayout(c);
+        heroLayer.setBackgroundColor(0xFF0B0D12);
         FrameLayout pictures = new FrameLayout(c);   // the two pictures swap order here, under the shading
         heroLayer.addView(pictures, new LayoutParams(-1, -1));
         for (int i = 0; i < 2; i++) {
             ImageView v = new ImageView(c);
             v.setScaleType(ImageView.ScaleType.CENTER_CROP);
             v.setAlpha(0f);
+            // Dimmed as it is drawn (free), instead of another full-screen shading layer.
+            v.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFFA6A6A6, android.graphics.PorterDuff.Mode.MULTIPLY));
             pictures.addView(v, new LayoutParams(-1, -1));
             hero[i] = v;
         }
         // Dark at the bottom (the rows) and the left (the text), clear at the top right.
         View bottom = new View(c);
         bottom.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x59000000, 0x4D000000, 0xCC000000, 0xF2000000}));
-        heroLayer.addView(bottom, new LayoutParams(-1, -1));
+                new int[]{0x00000000, 0xB3000000, 0xE6000000}));
+        heroLayer.addView(bottom, new LayoutParams(-1, Ui.dp(330), Gravity.BOTTOM));
+        // Shade behind the title: a radial fade from the top-left corner, so it has no edge
+        // anywhere, flattened into an oval to cover only the text's area.
         View left = new View(c);
-        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xB3000000, 0x40000000, 0x00000000}));
-        heroLayer.addView(left, new LayoutParams(-1, -1));
+        GradientDrawable shade = new GradientDrawable();
+        shade.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        shade.setColors(new int[]{0x99000000, 0x4D000000, 0x00000000});
+        shade.setGradientCenter(0f, 0f);
+        shade.setGradientRadius(Ui.dp(600));
+        left.setBackground(shade);
+        left.setPivotX(0);
+        left.setPivotY(0);
+        left.setScaleY(0.5f);
+        heroLayer.addView(left, new LayoutParams(Ui.dp(600), Ui.dp(600), Gravity.TOP));
         addView(heroLayer, 1, new LayoutParams(-1, -1));   // over the glass, under the content
 
         count.setText("");
@@ -120,8 +136,6 @@ final class GalleryPage extends Page {
         rowsScroll.setOverScrollMode(OVER_SCROLL_NEVER);
         rowsScroll.setClipChildren(false);
         rowsScroll.setClipToPadding(false);
-        rowsScroll.setVerticalFadingEdgeEnabled(true);
-        rowsScroll.setFadingEdgeLength(Ui.dp(26));
         rows = new NoOverlap(c);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setClipChildren(false);
@@ -129,6 +143,10 @@ final class GalleryPage extends Page {
         rows.setPadding(0, Ui.dp(6), 0, Ui.dp(26));
         rowsScroll.addView(rows, new LayoutParams(-1, -2));
         content.addView(rowsScroll, new LinearLayout.LayoutParams(-1, Ui.dp(282)));
+        // Rows may draw past their sides and bottom (the focused card grows a little), but never
+        // up over the title: a plain clip, much cheaper than the fading edge that used to hide it.
+        rowsScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                v.setClipBounds(new android.graphics.Rect(-Ui.dp(80), -Ui.dp(12), r - l + Ui.dp(80), b - t + Ui.dp(60))));
         content.setClipChildren(false);
     }
 
@@ -188,8 +206,6 @@ final class GalleryPage extends Page {
         strip.setOverScrollMode(OVER_SCROLL_NEVER);
         strip.setClipChildren(false);
         strip.setClipToPadding(false);
-        strip.setHorizontalFadingEdgeEnabled(true);
-        strip.setFadingEdgeLength(Ui.dp(30));
         LinearLayout line = new NoOverlap(c);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setClipChildren(false);
@@ -397,6 +413,9 @@ final class GalleryPage extends Page {
                 v.animate().alpha(1f).setDuration(380).setInterpolator(EASE).withEndAction(() -> {
                     if (heroFront != back) return;
                     hero[old].setAlpha(0f);
+                    // Speed: the picture now covers the screen, so the dark backdrop under it
+                    // would only be painted for nothing on every frame.
+                    heroLayer.setBackground(null);
                 }).start();
             });
         });
@@ -423,18 +442,29 @@ final class GalleryPage extends Page {
             loader.execute(() -> {
                 if (gen != generation) return;
                 Item it = k.item;
-                Bitmap b = it.live() ? posterHw(app, it.clip, 4)
-                        : it.photo.file != null ? hwCopy(Photos.decodeFile(it.photo.file, true))
-                        : Photos.decode(app, it.photo.id, 8, Bitmap.Config.HARDWARE);
+                // Small copies made ahead of time (assets/thumbs): a few milliseconds each,
+                // instead of decoding the full 4K picture for every card.
+                Bitmap b = it.photo != null && it.photo.file != null ? hwCopy(Photos.decodeFile(it.photo.file, true))
+                        : thumb(app, (it.live() ? "v-" : "p-") + it.id);
+                if (b == null) b = it.live() ? posterHw(app, it.clip, 4) : Photos.decode(app, it.photo.id, 8, Bitmap.Config.HARDWARE);
                 if (b == null) return;
+                final Bitmap bm = b;
                 post(() -> {
-                    if (gen != generation || !open) { b.recycle(); return; }
-                    k.thumb = b;
-                    k.img.setImageBitmap(b);
-                    k.img.setAlpha(0f);
-                    k.img.animate().alpha(1f).setDuration(200).start();
+                    if (gen != generation || !open) { bm.recycle(); return; }
+                    k.thumb = bm;
+                    k.img.setImageBitmap(bm);   // no fade per card: dozens at once would cost frames
                 });
             });
+        }
+    }
+
+    private static Bitmap thumb(Context c, String name) {
+        try (java.io.InputStream in = c.getAssets().open("thumbs/" + name + ".jpg")) {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inPreferredConfig = Bitmap.Config.HARDWARE;
+            return android.graphics.BitmapFactory.decodeStream(in, null, o);
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -454,7 +484,15 @@ final class GalleryPage extends Page {
         build();   // cheap, and picks up photos sent from a phone since last time
         heroId = null;
         super.show();
+        heroLayer.setAlpha(0f);
+        heroLayer.animate().alpha(1f).setStartDelay(0).setDuration(260).setInterpolator(EASE).start();
         loadThumbs();
+    }
+
+    @Override
+    void hide() {
+        if (open) heroLayer.animate().alpha(0f).setStartDelay(90).setDuration(230).setInterpolator(EASE).start();
+        super.hide();
     }
 
     @Override
@@ -466,6 +504,7 @@ final class GalleryPage extends Page {
             if (k.thumb != null) k.thumb.recycle();
             k.thumb = null;
         }
+        heroLayer.setBackgroundColor(0xFF0B0D12);
         for (int i = 0; i < 2; i++) {
             hero[i].setImageDrawable(null);
             hero[i].setAlpha(0f);

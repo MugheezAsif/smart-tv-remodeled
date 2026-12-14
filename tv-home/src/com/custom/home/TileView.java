@@ -37,6 +37,7 @@ public class TileView extends View {
     private final RectF box = new RectF();
     private final RectF ringBox = new RectF();
     private final Path plusPath = new Path();
+    private Surface plusBg;
     private final android.graphics.Matrix sheenMatrix = new android.graphics.Matrix();
     private Bitmap artBitmap;
     private float focus;            // 0..1
@@ -191,9 +192,9 @@ public class TileView extends View {
     @Override
     protected void onDraw(Canvas c) {
         if (kind == PLUS) {
-            art.setShader(null);
-            art.setColor(focus > 0 ? 0x40FFFFFF : 0x26FFFFFF);
-            c.drawRoundRect(box, radius, radius, art);
+            if (plusBg == null) plusBg = new Surface(radius, true);   // in the chosen glass style
+            plusBg.setBounds(Math.round(box.left), Math.round(box.top), Math.round(box.right), Math.round(box.bottom));
+            plusBg.draw(c);
             float cx = box.centerX(), cy = box.centerY(), s = box.width() * 0.16f;
             plusPath.reset();
             plusPath.moveTo(cx - s, cy);

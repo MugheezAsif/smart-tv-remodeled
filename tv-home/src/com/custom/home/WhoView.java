@@ -107,11 +107,9 @@ final class WhoView extends FrameLayout {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.dp(28), Ui.dp(24), Ui.dp(28), Ui.dp(22));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(Ui.dp(24));
-        bg.setColor(0xF2161A22);
-        bg.setStroke(Math.max(1, Ui.dp(0.5f)), 0x26FFFFFF);
-        card.setBackground(bg);
+        // A glass panel in the chosen style.
+        FrameLayout panel = new FrameLayout(c);
+        panel.addView(new GlassView(c, Ui.dp(24), GlassView.DEEP), new FrameLayout.LayoutParams(-1, -1));
         TextView t = new TextView(c);
         t.setText(heading);
         Ui.text(t, 18, 600, Ui.INK);
@@ -154,7 +152,8 @@ final class WhoView extends FrameLayout {
             hideKeyboard(field);
             return true;
         });
-        box.addView(card);
+        panel.addView(card, new FrameLayout.LayoutParams(-2, -2));
+        box.addView(panel);
         // Sit above the on-screen keyboard, which covers the lower half.
         box.setLayoutParams(new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         ((LayoutParams) box.getLayoutParams()).topMargin = Ui.dp(50);

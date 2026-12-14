@@ -72,6 +72,7 @@ public class TvService extends AccessibilityService implements Store.Listener {
         instance = this;
         Ui.init(this);
         Prefs.applyGlobals(this);
+        prepareNextPanel();   // so the first opening is quick too
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         Store.listen(this);
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
@@ -193,9 +194,30 @@ public class TvService extends AccessibilityService implements Store.Listener {
 
     // ---------------------------------------------------------------- quick panel
 
-    void openPanel() {
-        if (panelHost != null && panelHost.getParent() != null) return;
-        panelHost = new FrameLayout(this) {
+    /** A panel built ahead of time while the TV was idle, so opening only has to show it. */
+    private FrameLayout readyHost;
+    private QuickPanel readyPanel;
+    private PinPad readyPad;
+
+    private void prepareNextPanel() {
+        if (readyHost != null) return;
+        android.os.Looper.myQueue().addIdleHandler(() -> {
+            if (readyHost != null || (panelHost != null && panelHost.getParent() != null)) return false;
+            try {
+                readyHost = newPanelHost();
+                readyPanel = new QuickPanel(this);
+                readyHost.addView(readyPanel, new FrameLayout.LayoutParams(-1, -1));
+                readyPad = new PinPad(this);
+                readyHost.addView(readyPad, new FrameLayout.LayoutParams(-1, -1));
+            } catch (Throwable e) {
+                readyHost = null;
+            }
+            return false;
+        });
+    }
+
+    private FrameLayout newPanelHost() {
+        return new FrameLayout(this) {
             @Override public boolean dispatchKeyEvent(KeyEvent e) {
                 if (pad != null && pad.isShowing()) return pad.dispatchKeyEvent(e);
                 if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && e.getAction() == KeyEvent.ACTION_UP) {
@@ -205,11 +227,23 @@ public class TvService extends AccessibilityService implements Store.Listener {
                 return super.dispatchKeyEvent(e);
             }
         };
+    }
+
+    void openPanel() {
+        if (panelHost != null && panelHost.getParent() != null) return;
         try {
-            panel = new QuickPanel(this);
-            panelHost.addView(panel, new FrameLayout.LayoutParams(-1, -1));
-            pad = new PinPad(this);
-            panelHost.addView(pad, new FrameLayout.LayoutParams(-1, -1));
+            if (readyHost != null) {
+                panelHost = readyHost;
+                panel = readyPanel;
+                pad = readyPad;
+                readyHost = null;
+            } else {
+                panelHost = newPanelHost();
+                panel = new QuickPanel(this);
+                panelHost.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+                pad = new PinPad(this);
+                panelHost.addView(pad, new FrameLayout.LayoutParams(-1, -1));
+            }
             wm.addView(panelHost, overlay(true));
             panel.enter();
         } catch (Throwable e) {
@@ -222,8 +256,8 @@ public class TvService extends AccessibilityService implements Store.Listener {
     void closePanel() {
         if (panelHost == null || panelHost.getParent() == null) return;
         final View host = panelHost;
-        if (panel != null) panel.exit(() -> removeView(host));
-        else removeView(host);
+        if (panel != null) panel.exit(() -> { removeView(host); prepareNextPanel(); });
+        else { removeView(host); prepareNextPanel(); }
     }
 
     PinPad pad() { return pad; }

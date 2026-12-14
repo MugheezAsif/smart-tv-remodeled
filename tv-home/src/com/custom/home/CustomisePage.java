@@ -527,6 +527,9 @@ final class CustomisePage extends Page {
     // ---------------------------------------------------------------- level 0: the groups
 
     /** Under the preview, the focused group's settings as they are now. */
+    private final java.util.Map<Prefs.Section, List<Card>> groupCards = new java.util.HashMap<>();
+    private final java.util.Map<Prefs.Section, List<TextView>> groupValues = new java.util.HashMap<>();
+
     private void previewGroup() {
         if (level != 0 || active == null) return;
         Context c = getContext();
@@ -542,6 +545,22 @@ final class CustomisePage extends Page {
         stripTitle.setText(title(s));
         stripHint.setText("OK to change");
         int n = s.options.length + s.actions.length;
+        // Speed: each group's cards are built once and reused, with only their values refreshed,
+        // so moving through the list doesn't create views on every step.
+        List<Card> cached = groupCards.get(s);
+        if (cached != null) {
+            List<TextView> values = groupValues.get(s);
+            for (int i = 0; i < values.size(); i++) {
+                String v = Prefs.label(c, s.options[i]);
+                if (!v.contentEquals(values.get(i).getText())) values.get(i).setText(v);
+            }
+            for (Card card : cached) addCard(card, n);
+            return;
+        }
+        cached = new ArrayList<>();
+        List<TextView> values = new ArrayList<>();
+        groupCards.put(s, cached);
+        groupValues.put(s, values);
         for (Prefs.Option o : s.options) {
             Card card = new Card(c);
             LinearLayout t = new NoOverlap(c);
@@ -563,6 +582,8 @@ final class CustomisePage extends Page {
             t.addView(value);
             card.addView(t, new LayoutParams(-1, -1));
             addCard(card, n);
+            cached.add(card);
+            values.add(value);
         }
         for (String a : s.actions) {
             Card card = new Card(c);
@@ -573,6 +594,7 @@ final class CustomisePage extends Page {
             t.setPadding(Ui.dp(8), 0, Ui.dp(8), 0);
             card.addView(t, new LayoutParams(-1, -1));
             addCard(card, n);
+            cached.add(card);
         }
     }
 

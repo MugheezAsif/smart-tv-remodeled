@@ -18,7 +18,10 @@ final class Ui {
     // Debug switches for performance tests (am start --ez off_<name> true).
     static boolean shadows = true, glow = true, glass = true, sheen = true, textShadow = true, scrims = true;
     /** Customisation: 0 frosted, 1 clear, 2 solid glass; text scale; reduced motion. */
-    static int glassMode;
+    static int glassMode;   // 0 frosted, 1 clear, 2 solid, 3 liquid glass, 4 Abstract 3D
+
+    /** A see-through glass style (Frosted, Clear or Liquid), rather than a solid one. */
+    static boolean isGlass() { return glassMode == 0 || glassMode == 1 || glassMode == 3; }
     static float textScale = 1f;
     static boolean reduceMotion;
     private static final Map<String, Typeface> FONTS = new HashMap<>();
