@@ -595,7 +595,8 @@ public class HomeActivity extends Activity implements Apps.Listener, Page.Host, 
         if (p == galleryPage) {
             wallpaper.stop();
             // Speed: once the gallery's own picture covers the screen, stop drawing the wallpaper.
-            ui.postDelayed(() -> { if (galleryPage.open) wallpaper.setVisibility(View.INVISIBLE); }, 320);
+            // (Not with a live wallpaper: hiding it would take away the video's surface.)
+            ui.postDelayed(() -> { if (galleryPage.open && !wallpaper.hasVideo()) wallpaper.setVisibility(View.INVISIBLE); }, 320);
         }
         ui.removeCallbacks(hideHome);
         if (p == customisePage) {

@@ -161,6 +161,11 @@ final class CustomisePage extends Page {
             if (Prefs.is(c, Prefs.WIDGETS_ON, "off")) return "Hidden";
             return Widgets.chosen(c).size() + " of " + Widgets.MAX;
         }
+        if (s.options.length > 0 && s.options[0] == Prefs.WP_SET) {
+            // Say what is really on screen: a live wallpaper or one chosen photo outranks the set.
+            if (!Prefs.is(c, Prefs.WP_VIDEO, "off")) return "Live · " + Prefs.label(c, Prefs.WP_VIDEO);
+            if (Prefs.pinnedPhoto(c) != null) return "One photo · " + Prefs.label(c, Prefs.WP_VIDEO_Q);
+        }
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < Math.min(2, s.options.length); i++) {
             if (b.length() > 0) b.append(" · ");

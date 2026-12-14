@@ -146,7 +146,7 @@ final class GalleryPage extends Page {
         // Rows may draw past their sides and bottom (the focused card grows a little), but never
         // up over the title: a plain clip, much cheaper than the fading edge that used to hide it.
         rowsScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-                v.setClipBounds(new android.graphics.Rect(-Ui.dp(80), -Ui.dp(12), r - l + Ui.dp(80), b - t + Ui.dp(60))));
+                v.setClipBounds(new android.graphics.Rect(-Ui.dp(80), -Ui.dp(30), r - l + Ui.dp(80), b - t + Ui.dp(60))));
         content.setClipChildren(false);
     }
 

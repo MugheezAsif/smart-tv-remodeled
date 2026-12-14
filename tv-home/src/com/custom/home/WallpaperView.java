@@ -66,9 +66,15 @@ public class WallpaperView extends FrameLayout {
         if (k == null) {
             videoFile = null;
             if (player != null) { player.stop(); removeView(player.view); player = null; }
-            views[front].animate().alpha(1f).setDuration(400).start();
+            // Back to photos: keep the clip's still up for a moment and bring in the next photo
+            // straight away. (Going through showNext could be turned away by a fade still in
+            // progress, leaving the still on screen for good.)
+            if (fading) endFade(1 - front);
+            views[front].animate().cancel();
+            views[front].setAlpha(1f);
             current = null;
-            if (running) showNext(false);
+            Photos.Photo p = photos.next(null);
+            if (p != null) load(p, false);
             return;
         }
         ui.removeCallbacks(advance);
@@ -192,7 +198,7 @@ public class WallpaperView extends FrameLayout {
         intervalMs = everyMs;
         motion = zoom && !Ui.reduceMotion;
         if (video != null) return;   // the video stays until it is switched off
-        if (changed && current != null) { showNext(false); return; }
+        if (changed) { showNext(false); return; }
         if (running) schedule();
     }
 
@@ -202,7 +208,12 @@ public class WallpaperView extends FrameLayout {
     }
 
     void showNext(boolean immediate) {
-        if (loading || fading || video != null) return;
+        if (video != null) return;
+        if (loading || fading) {   // busy with the last change: try again shortly, never just drop it
+            ui.removeCallbacks(advance);
+            ui.postDelayed(advance, 2500);
+            return;
+        }
         Photos.Photo p = photos.next(current != null ? current.id : null);
         if (p == null) return;
         load(p, immediate);
